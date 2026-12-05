@@ -28,3 +28,16 @@ you to pair again.
 starts this bridge, waits for the person's holospace tab to connect and pair, and calls the tab's `agent.run` tool
 (`agent-headless.mjs`). The agent runs in the tab on its own branch, decided there as in the tab; the CLI prints the
 answer, the branch's checkpoint, the tree and the transcript, each by its BLAKE3 label. It never writes the live tree.
+
+## hologram-agent (Hologram for an agent, with no tab)
+
+`node mcp-bridge/hologram-agent.mjs [--dir <folder>] [--home <folder>] [--allow read|write|network] [--promote] [--http <port>] [--origin <origin>]`
+runs Hologram itself in this process, over a folder, and serves it over MCP: on stdio, and with `--http` at
+`http://127.0.0.1:<port>/mcp` (Streamable HTTP, loopback only, a foreign Host or Origin refused 403). It is the
+runtime an agent hosts itself (docs/AGENTS-MCP.md, decision A2): the kernels, the store on disk (`--home`, default
+`~/.hologram`), the agent's branch, and the pinned prism-code with Lean's kernel, fetched once from npm by label.
+
+With Claude Code: `claude mcp add hologram -- node /path/to/shell/mcp-bridge/hologram-agent.mjs --dir /path/to/folder`.
+
+The tools are Q's, under Q's rules: LexLean modules only, in a Prism project, on a branch. The folder is written only by
+`promote`, offered when the owner starts the command with `--promote`. Read the resource `hologram://welcome` first.

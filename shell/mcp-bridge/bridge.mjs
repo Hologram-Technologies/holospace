@@ -18,8 +18,8 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { b64, fingerprint, importPublic, nonce, rawPublic, sign, unb64, verify, WINDOW_MS } from "../mcp-frame.mjs";
+import { mcpServe } from "../mcp-serve.mjs";
 
-const SUPPORTED = ["2025-11-25", "2025-06-18", "2025-03-26"];
 export const DEFAULT_ORIGINS = Object.freeze(["https://gethologram.ai", "https://hologram-technologies.github.io"]);
 /**
  * What an agent is told when it connects, before any tab is paired: where it is, and where the skill is. The skill
@@ -30,9 +30,7 @@ export const INSTRUCTIONS = [
   "Its apps are Prism apps: LexLean models whose guarantees Lean's kernel proves. You need no prior knowledge of LexLean. Before you write or change a model, get the prompt `prism`: it is the Prism skill of the prism-code release this holospace pins. Its LexLean reference is the prompt `prism-lexlean-1.2`; prompts/list names the rest.",
   "Check after every edit with lexlean_check (LexLean alone, milliseconds) and prism.check (Lean's kernel proves every theorem). A refusal carries what each of LexLean's codes means.",
 ].join("\n\n");
-/** A skill file's prompt name: SKILL.md is `prism`; references/lexlean-1.2.md is `prism-lexlean-1.2`. */
-export const promptName = (path) => (path === "SKILL.md" ? "prism" : `prism-${path.replace(/^references\//, "").replace(/\.md$/, "").replace(/\//g, "-")}`);
-const describe = (path, text) => (path === "SKILL.md" ? (/^description:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? "The Prism skill.") : `The Prism skill's reference ${path.replace(/^references\//, "")}.`);
+export { promptName } from "../mcp-serve.mjs";
 const crypto = webcrypto;
 
 export async function loadKey(file) {
@@ -116,41 +114,14 @@ export async function bridgeCore({ keys, log = () => {}, now = () => Date.now(),
     tab.send(JSON.stringify({ t: kind, body: full, sig: await sign(keys.privateKey, kind, full, crypto) }));
     return answer;
   }
-  async function handleMcp(message) {
-    const { id, method, params } = message ?? {};
-    const ok = (result) => ({ jsonrpc: "2.0", id, result });
-    const fail = (code, msg) => ({ jsonrpc: "2.0", id, error: { code, message: msg } });
-    if (method === "initialize") {
-      const version = SUPPORTED.includes(params?.protocolVersion) ? params.protocolVersion : SUPPORTED[0];
-      return ok({ protocolVersion: version, capabilities: { tools: {}, prompts: {} }, serverInfo: { name: "holospace-mcp-bridge", version: "0.1.0" }, instructions: INSTRUCTIONS });
-    }
-    if (method === "notifications/initialized" || id === undefined) return null;
-    if (method === "ping") return ok({});
-    if (method === "tools/list") {
-      const a = await toTab("list", {}).catch((e) => ({ body: { answer: "refused", reason: e.message } }));
-      return a.body?.tools ? ok({ tools: a.body.tools }) : fail(-32000, `the holospace answered ${a.body?.answer}: ${a.body?.reason ?? ""}`);
-    }
-    if (method === "prompts/list" || method === "prompts/get") {
-      // The pinned Prism skill, as the tab holds it: asked of the tab each time, so it is never a copy kept here.
-      const a = await toTab("skill", {}).catch((e) => ({ body: { answer: "refused", reason: e.message } }));
-      if (a.t !== "skill") return fail(-32000, `the holospace answered ${a.body?.answer}: ${a.body?.reason ?? ""}`);
-      const files = Object.entries(a.body?.skill?.files ?? {});
-      if (method === "prompts/list") return ok({ prompts: files.map(([path, text]) => ({ name: promptName(path), description: describe(path, text) })) });
-      const found = files.find(([path]) => promptName(path) === params?.name);
-      if (!found) return fail(-32602, `${params?.name} is not a prompt of this holospace`);
-      return ok({ description: describe(found[0], found[1]), messages: [{ role: "user", content: { type: "text", text: found[1] } }], _meta: { "holospace/label": a.body.skill.label } });
-    }
-    if (method === "tools/call") {
-      const a = await toTab("call", { tool: String(params?.name ?? ""), args: params?.arguments ?? {} }).catch((e) => ({ body: { answer: "refused", reason: e.message } }));
-      const body = a.body ?? {};
-      const text = body.answer === "ok" ? JSON.stringify(body.result) : `the holospace's kernel answered ${body.answer}${body.reason ? `: ${body.reason}` : ""}`;
-      // A tool the kernel let run can still refuse ({ error, message }: a path that is not a LexLean module, a file not
-      // found): that is an error of the call too, so the client does not take it for a result.
-      const refusedByTool = body.answer === "ok" && body.result !== null && typeof body.result === "object" && typeof body.result.error === "string";
-      return ok({ content: [{ type: "text", text }], isError: body.answer !== "ok" || refusedByTool, ...(body.label ? { _meta: { "holospace/label": body.label } } : {}) });
-    }
-    return fail(-32601, `${method} is not a method of this bridge`);
-  }
+  // The methods are mcp-serve.mjs's, the same for every way Hologram is reached; here each one is a frame to the tab.
+  const refusal = (e) => ({ body: { answer: "refused", reason: e.message } });
+  const handleMcp = mcpServe({
+    name: "holospace-mcp-bridge", instructions: INSTRUCTIONS,
+    list: async () => { const a = await toTab("list", {}).catch(refusal); if (!a.body?.tools) throw new Error(`the holospace answered ${a.body?.answer}: ${a.body?.reason ?? ""}`); return a.body.tools; },
+    call: async (tool, args) => (await toTab("call", { tool, args }).catch(refusal)).body ?? {},
+    skill: async () => { const a = await toTab("skill", {}).catch(refusal); if (a.t !== "skill") throw new Error(`the holospace answered ${a.body?.answer}: ${a.body?.reason ?? ""}`); return a.body?.skill ?? null; },
+  });
   return { attachTab, onTabText, handleMcp, fingerprint: fp, detach: () => { tab = null; tabKey = null; readyP = new Promise((r) => { ready.resolve = r; }); } };
 }
 
