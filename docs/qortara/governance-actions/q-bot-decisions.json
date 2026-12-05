@@ -1,0 +1,97 @@
+{
+ "schema": "qortara.repository-governance-owner-action/v1",
+ "id": "q-bot-decisions",
+ "status": "OWNER_ACCEPTED",
+ "opened": "2026-12-05",
+ "file": "docs/prompts/Q-BOT-PROMPT.md",
+ "acceptance_verified": false,
+ "host_authority_verified": false,
+ "owner_role": "repository owner or authorized administrator",
+ "context": "The brief listed fifteen open owner decisions. In an agent session on 2026-12-05 the requesting maintainer answered them by direction, not one by one: the agent was told to choose. GOVERNANCE.md leaves the accountable owner and approval process NOT_ESTABLISHED, so these answers are recorded as proposals the owner directed, not as verified approvals.",
+ "proposed_decisions": [
+  {
+   "id": "B1",
+   "answer": "Routines run only while Hologram is open on one of the person's devices. No relay. A device the person leaves on, running the existing headless agent, answers 'while I am away'. A missed run happens once on the next open and is reported as late."
+  },
+  {
+   "id": "B2",
+   "answer": "Web actions in this order: sites' own APIs and MCP; then an optional, labelled browser extension driving a dedicated window; then a browser inside the in-tab Linux machine. Nothing in Phases 1 to 3 needs the extension."
+  },
+  {
+   "id": "B3",
+   "answer": "A machine may reach the internet through the page's own fetch and through the optional labelled extension, with every connection decided by the reach word (HK-87). No relay of ours.",
+   "supersedes": "docs/NET-KERNEL.md, Q7: no way out to the internet for a guest for now",
+   "confirmed": "The owner confirmed this answer individually in the same session on 2026-12-05, in the words 'Keep B3'."
+  },
+  {
+   "id": "B4",
+   "answer": "Hosting does not move. One thread by default. Cross-origin isolation is measured in Phase 5 as an accelerator only, served by the service worker on a machine page if that proves to work in each engine.",
+   "keeps": "docs/ARCHITECTURE.md and webcontainers-parity-decisions D3"
+  },
+  {
+   "id": "B5",
+   "answer": "One machine per person, shared by all their agents, each with its own terminal and working folder. The machine is not a security boundary and the interface says so; each agent's grants are."
+  },
+  {
+   "id": "B6",
+   "answer": "The default machine is Debian on the console. A desktop wakes only when a task needs a screen."
+  },
+  {
+   "id": "B7",
+   "answer": "The budgets in section 7.5 of the brief stand as provisional targets, recorded at level open, never as theorems. Phase 0 measures them; a budget becomes a gate only after a measured run meets it. Guest RAM is decided by Holo Linux's Kernel.Profile.",
+   "provisional": true
+  },
+  {
+   "id": "B8",
+   "answer": "Hologram's emulator is Holo Linux's engine. Holo Linux remains the proved kernel plane. v64 leaves the product path and its CI shard once the same Alpine check passes on Hologram's x86-64 core, and stays as a comparison under shell/spike."
+  },
+  {
+   "id": "B9",
+   "answer": "The speed bar is 'fully functional, and fast enough not to wait'. The ratio to native speed on three fixed workloads is published per engine on a named machine. The gate is a ratchet: no release more than 10% slower than the last. An absolute bar is set after Phase 0.",
+   "provisional": true
+  },
+  {
+   "id": "B10",
+   "answer": "No email address for an agent. Mail goes through the person's own mailbox by its API or MCP, and what an agent writes waits as a draft."
+  },
+  {
+   "id": "B11",
+   "answer": "An agent inherits Q's model. The existing picker stays; an agent's details can override it."
+  },
+  {
+   "id": "B12",
+   "answer": "Payment cards are never held. Paying is the person's own act."
+  },
+  {
+   "id": "B13",
+   "answer": "Phones are not in Phase 1's acceptance. Phase 1 tests every tab at 375 px wide in the three desktop engines; one phone is measured in Phase 0."
+  },
+  {
+   "id": "B14",
+   "answer": "On screen: Q for the primary, agent for the others, routine for scheduled work. 'Bot' is a word of the brief only."
+  },
+  {
+   "id": "B15",
+   "answer": "The executing session drafts the licence and source notice for the Linux kernel, BusyBox and the distributions' packages before Phase 2 ships. The owner reviews and accepts it."
+  }
+ ],
+ "still_open": [
+  "Owner's acceptance of the licence notice (B15); this cannot be delegated.",
+  "The absolute speed bar (B9) and the budgets (B7), once Phase 0 has measured them.",
+  "Holo Linux's README corrected to match B8, in Hologram-Technologies/holo-linux.",
+  "Run Qortara's mandatory checks (repository-documents, architecture-index, all) with the Qortara runtime; none was available to the session."
+ ],
+ "owner_todo": [
+  "Review B1 to B15 in the pull request and say if any should change.",
+  "Accept the licence notice when it is drafted.",
+  "Run Qortara's checks, then close this action with that evidence."
+ ],
+ "accepted": {
+  "by": "humuhumu33",
+  "on": "2026-12-05",
+  "decisions": ["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "B13", "B14", "B15"],
+  "as": "chosen by the agent at the owner's direction",
+  "how": "Shown the fifteen open decisions in a Claude Code session on 2026-12-05, the owner wrote: 'proceed with most optimal solution to below making sure we align with specs in prism and lexlean'. The agent chose each answer and recorded it here. The owner did not state each answer individually."
+ },
+ "verification_note": "Neither the acceptance nor the host's authority was verified by the Qortara runtime. This record is a statement made in a session, not an approval through a governed process."
+}
