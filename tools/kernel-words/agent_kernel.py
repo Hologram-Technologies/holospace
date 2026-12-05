@@ -8,7 +8,11 @@ import json, pathlib, re, sys
 from kgen import K, hexb
 from cover_word import covering
 
-WORDS = ["egress", "secret", "model", "context", "tool", "bridge", "apply", "memo", "toolchain", "hunk", "ghost", "instruct", "exec", "taint", "index", "claim", "remember", "weights", "review", "policy", "delegate", "ingest", "extract", "ground", "cite", "publish", "curate", "source", "door", "extend", "improve"]
+WORDS = ["egress", "secret", "model", "context", "tool", "bridge", "apply", "memo", "toolchain", "hunk", "ghost", "instruct", "exec", "taint", "index", "claim", "remember", "weights", "review", "policy", "delegate", "ingest", "extract", "ground", "cite", "publish", "curate", "source", "door", "extend", "improve", "roster", "hold", "budget"]
+# Words written by hand, because their guarantee is about a sequence of acts and not one request (an invariant: one
+# theorem for the initial state and one per action). Their modules in agent/app/src are the source and are never
+# rendered; shell/test/specs/<word>.json (holospace/kernel-machine/1) lists their theorems and examples.
+HAND = ["hold", "budget"]
 PREFIX = "PrismHolospaceAgentKernel"
 # The gap table's rows (docs/CURSOR-PARITY.md section 5) at the level each has: open, measured and reported, never
 # asserted. Each names the tests that measure it (shell/test/) and, where there is one, the number, with its engine.
@@ -45,13 +49,35 @@ OPEN = [
 ]
 INVALID = "0x696e76616c6964"
 
+class Hand:
+    """A hand-written word, as the router, the ledgers and the scenarios need it."""
+    def __init__(self, spec):
+        self.s = spec; self.p = spec["word"]; self.mod = spec["module"]
+        self.statement = spec["statement"]; self.hk = spec["title"].split("(")[-1].rstrip(")")
+    def theorems(self): return [f"{self.mod}Proofs.{t}" for t in self.s["theorems"]]
+    def vectors(self):
+        vec = [(self.p + (" " + v["request"] if v["request"] else ""), v["response"]) for v in self.s["vectors"]]
+        assert max(len(q) for q, _ in vec) <= 112 and max(len(a.encode()) for _, a in vec) <= 64
+        return vec
+
+def theorems_of(k):
+    if isinstance(k, Hand): return k.theorems()
+    return [f"{k.mod}Proofs.{k.p}Inv{i:03d}Holds" for i in range(1, len(k.s["properties"]) + 1)]
+
+def vectors_of(k):
+    vec = k.vectors() if isinstance(k, Hand) else covering(k)
+    # R5: every registered refusal answers at least one vector with exactly its text.
+    for f in k.s.get("failures", []):
+        assert any(a == f["answer"] for _, a in vec), f"{k.p}: no vector is answered {f['answer']!r}"
+    return vec
+
 def router(ks):
     route = INVALID
     for k in reversed(ks):
         route = f"(if (prim equal word {hexb(k.p)} : Bool) then ({k.mod}::{k.p}Dispatch rest) else {route})"
     first = ks[0]
     vec = []
-    for k in ks: vec += covering(k)
+    for k in ks: vec += vectors_of(k)
     assert len(vec) < 1024, f"{len(vec)} vectors nest deeper than LexLean reads"
     items = "".join(f"(cons (record Foundation.View.Text.V1.Model::AcceptanceVector {{request := 0x{q.encode().hex()}, response := {hexb(a)}}}) " for q, a in vec)
     vectors = items + "(nil Foundation.View.Text.V1.Model::AcceptanceVector)" + ")" * len(vec)
@@ -92,6 +118,9 @@ def main(repo):
     ks = []
     for w in WORDS:
         spec = json.loads((repo / "shell" / "test" / "specs" / f"{w}.json").read_text(encoding="utf-8"))
+        if w in HAND:
+            assert spec["schema"] == "holospace/kernel-machine/1" and (src / f"{spec['module']}.lex.tex").exists(), w
+            ks.append(Hand(spec)); continue
         k = K(spec); k.statement = spec["statement"]; k.hk = spec["title"].split("(")[-1].rstrip(")")
         (src / f"{k.mod}.lex.tex").write_bytes(k.model().encode("utf-8"))
         (src / f"{k.mod}Proofs.lex.tex").write_bytes(k.proofs().encode("utf-8"))
@@ -121,9 +150,10 @@ def main(repo):
     s = s[: s.index("[[id]]")] if "[[id]]" in s else s.rstrip("\n") + "\n\n"
     rows = []
     for k in ks:
-        n = len(k.s["properties"])
-        names = ", ".join(f'"{k.mod}Proofs.{k.p}Inv{i:03d}Holds"' for i in range(1, n + 1))
+        names = ", ".join(f'"{t}"' for t in theorems_of(k))
         rows.append(f'[[id]]\nid = "{k.hk}"\nlevel = "build"\nsuite = "holospace"\nstatement = "{k.statement}"\ntheorems = [{names}]\n')
+        for f in k.s.get("failures", []):
+            rows.append(f'[[id]]\nid = "{f["id"]}"\nlevel = "build"\nsuite = "holospace"\nstatement = "{f["statement"]}"\ntheorems = [{names}]\nfailure = "{f["answer"]}"\nnegative = "{k.hk}"\n')
     for oid, statement, tests in OPEN:
         rows.append(f'[[id]]\nid = "{oid}"\nlevel = "open"\nsuite = "holospace"\nstatement = "{statement}"\n')
     p.write_bytes((s + "\n".join(rows)).encode("utf-8"))
@@ -134,11 +164,17 @@ def main(repo):
             "  each word. Each claim is every theorem of one module, named in model/ids.toml. The Holospace kernel, the work\n"
             "  kernel and the runtime kernel decide the rest; this kernel answers their words invalid.\n")
     for k in ks:
-        n = len(k.s["properties"])
+        n = len(theorems_of(k))
         feat += (f"\n  @{k.hk} @build\n  Scenario: {k.statement}\n    Given the model in app/src/{k.mod}Proofs.lex.tex\n"
                  f"    When prism-code check proves its {n} theorems with Lean's kernel\n"
                  "    Then model/ids.toml names each of them for this claim, and none is unproved\n"
                  f"    And requests that begin with {k.p} are answered by the agent kernel, by {k.mod}\n")
+        for f in k.s.get("failures", []):
+            when = f.get("when", f"a {k.p} request meets the rule that answers {f['answer']}")
+            feat += (f"\n  @{f['id']} @build @rejects\n  Scenario: {f['statement']}\n    Given the model in app/src/{k.mod}.lex.tex\n"
+                     f"    When {when}\n"
+                     f"    Then the answer is exactly: {f['answer']}\n"
+                     "    And prism-code build replays an acceptance vector answered with that text\n")
     for oid, statement, tests in OPEN:
         feat += (f"\n  @{oid} @open\n  Scenario: {statement}\n    Given the Holospace shell's tests {tests}\n"
                  "    When they are run in the engines they name\n"

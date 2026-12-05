@@ -1,0 +1,166 @@
+\begin{lexlean}{HolospaceBudgetProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{HolospaceBudget}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: budgetBreaksInitial,
+  parameters: [limit : Nat, cap : Nat],
+  result: Bool,
+  body: (not (HolospaceBudget::budgetWithin limit (HolospaceBudget::budgetInitialSpent) cap (HolospaceBudget::budgetInitialRunning)))
+}
+
+theorem{
+  name: budgetInitialHolds,
+  parameters: [limit : Nat, cap : Nat],
+  statement: ((budgetBreaksInitial limit cap) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceBudget::budgetInitialRunning,
+      HolospaceBudget::budgetInitialSpent,
+      HolospaceBudget::budgetWithin,
+      budgetBreaksInitial
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetBreaksSpendKeeps,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Bool,
+  body: ((HolospaceBudget::budgetWithin limit spent cap running) && (not (HolospaceBudget::budgetWithin limit (HolospaceBudget::budgetSpentNext (HolospaceBudget::budgetEventSpend) limit spent amount cap running) cap (HolospaceBudget::budgetRunningNext (HolospaceBudget::budgetEventSpend) limit spent amount cap running))))
+}
+
+theorem{
+  name: budgetSpendKeepsHolds,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  statement: ((budgetBreaksSpendKeeps limit spent amount cap running) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceBudget::budgetAllows,
+      HolospaceBudget::budgetEventFinish,
+      HolospaceBudget::budgetEventSpend,
+      HolospaceBudget::budgetEventStart,
+      HolospaceBudget::budgetRunningNext,
+      HolospaceBudget::budgetSpentNext,
+      HolospaceBudget::budgetWithin,
+      budgetBreaksSpendKeeps
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetBreaksStartKeeps,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Bool,
+  body: ((HolospaceBudget::budgetWithin limit spent cap running) && (not (HolospaceBudget::budgetWithin limit (HolospaceBudget::budgetSpentNext (HolospaceBudget::budgetEventStart) limit spent amount cap running) cap (HolospaceBudget::budgetRunningNext (HolospaceBudget::budgetEventStart) limit spent amount cap running))))
+}
+
+theorem{
+  name: budgetStartKeepsHolds,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  statement: ((budgetBreaksStartKeeps limit spent amount cap running) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceBudget::budgetAllows,
+      HolospaceBudget::budgetEventFinish,
+      HolospaceBudget::budgetEventSpend,
+      HolospaceBudget::budgetEventStart,
+      HolospaceBudget::budgetRunningNext,
+      HolospaceBudget::budgetSpentNext,
+      HolospaceBudget::budgetWithin,
+      budgetBreaksStartKeeps
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetBreaksFinishKeeps,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Bool,
+  body: ((HolospaceBudget::budgetWithin limit spent cap running) && (not (HolospaceBudget::budgetWithin limit (HolospaceBudget::budgetSpentNext (HolospaceBudget::budgetEventFinish) limit spent amount cap running) cap (HolospaceBudget::budgetRunningNext (HolospaceBudget::budgetEventFinish) limit spent amount cap running))))
+}
+
+theorem{
+  name: budgetFinishKeepsHolds,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  statement: ((budgetBreaksFinishKeeps limit spent amount cap running) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceBudget::budgetAllows,
+      HolospaceBudget::budgetEventFinish,
+      HolospaceBudget::budgetEventSpend,
+      HolospaceBudget::budgetEventStart,
+      HolospaceBudget::budgetRunningNext,
+      HolospaceBudget::budgetSpentNext,
+      HolospaceBudget::budgetWithin,
+      budgetBreaksFinishKeeps
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetBreaksNeverOverspends,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Bool,
+  body: ((limit <? (spent + amount)) && (not ((HolospaceBudget::budgetJudge (HolospaceBudget::budgetEventSpend) limit spent amount cap running) =? (HolospaceBudget::budgetAnswerOver))))
+}
+
+theorem{
+  name: budgetNeverOverspendsHolds,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  statement: ((budgetBreaksNeverOverspends limit spent amount cap running) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceBudget::budgetAllows,
+      HolospaceBudget::budgetAnswerFinish,
+      HolospaceBudget::budgetAnswerFull,
+      HolospaceBudget::budgetAnswerIdle,
+      HolospaceBudget::budgetAnswerOver,
+      HolospaceBudget::budgetAnswerSpend,
+      HolospaceBudget::budgetAnswerStart,
+      HolospaceBudget::budgetEventSpend,
+      HolospaceBudget::budgetEventStart,
+      HolospaceBudget::budgetJudge,
+      budgetBreaksNeverOverspends
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetBreaksNeverPastTheCap,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Bool,
+  body: ((cap <=? running) && (not ((HolospaceBudget::budgetJudge (HolospaceBudget::budgetEventStart) limit spent amount cap running) =? (HolospaceBudget::budgetAnswerFull))))
+}
+
+theorem{
+  name: budgetNeverPastTheCapHolds,
+  parameters: [limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  statement: ((budgetBreaksNeverPastTheCap limit spent amount cap running) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceBudget::budgetAllows,
+      HolospaceBudget::budgetAnswerFinish,
+      HolospaceBudget::budgetAnswerFull,
+      HolospaceBudget::budgetAnswerIdle,
+      HolospaceBudget::budgetAnswerOver,
+      HolospaceBudget::budgetAnswerSpend,
+      HolospaceBudget::budgetAnswerStart,
+      HolospaceBudget::budgetEventSpend,
+      HolospaceBudget::budgetEventStart,
+      HolospaceBudget::budgetJudge,
+      budgetBreaksNeverPastTheCap
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

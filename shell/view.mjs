@@ -266,6 +266,13 @@ const SHIM = `(() => {
     event.preventDefault();
     parent.postMessage({ holospaceOpens: link.href }, "*");
   });
+  // The person's own press or key in the View, told to the shell, which gives them the View's input (the hold word,
+  // HK-97). Only a trusted event is told, so a press the agent drives here (a synthetic click) is not; and it says
+  // nothing of what was pressed. At most one in 250 ms.
+  let touchedAt = 0;
+  const touched = (event) => { if (!event.isTrusted || Date.now() - touchedAt < 250) return; touchedAt = Date.now(); parent.postMessage({ holospaceTouched: 1 }, "*"); };
+  addEventListener("pointerdown", touched, true);
+  addEventListener("keydown", touched, true);
   // How tall the page is, so the frame can be as tall and the View never scrolls inside it. A number, nothing else.
   const tell = () => parent.postMessage({ holospaceHeight: Math.ceil(document.documentElement.scrollHeight) }, "*");
   addEventListener("load", () => { tell(); if (typeof ResizeObserver === "function") new ResizeObserver(tell).observe(document.documentElement); });
@@ -560,6 +567,18 @@ export function serveOpens(frame, open) {
     const url = new URL(href);
     if (url.protocol === "https:") open(url);
   };
+  const scope = windowOf(frame);
+  scope.addEventListener("message", onMessage);
+  return () => scope.removeEventListener("message", onMessage);
+}
+
+/**
+ * The person's own press or key in the View (the SHIM's { holospaceTouched: 1 }, from that frame only): `touched()` is
+ * called. The View's script could send the same message itself; all it can do with it is take the input from the
+ * agent and give it to the person, which is the safe way round. Returns the remover.
+ */
+export function serveTouched(frame, touched) {
+  const onMessage = (event) => { if (event.source === frame.contentWindow && event.data?.holospaceTouched === 1) touched(); };
   const scope = windowOf(frame);
   scope.addEventListener("message", onMessage);
   return () => scope.removeEventListener("message", onMessage);

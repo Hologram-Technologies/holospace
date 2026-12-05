@@ -89,7 +89,8 @@ test("1.4: an agent with no LexLean adds a proved guarantee from one sentence, t
     const first = JSON.stringify(prompts[0]);
     assert.ok(first.includes("State it first"), "the Prism skill is in the agent's instructions");
     assert.ok(prompts[0].tools.some((tool) => tool.name === "lexlean_check") && prompts[0].tools.some((tool) => tool.name === "lexlean_explain"));
-    assert.equal(by.c1.result.report.success, true, "the app the person started already checks");
+    // (What lexlean_check gave, said when it gave no report, so a failure says why rather than reading undefined.)
+    assert.equal(by.c1.result?.report?.success, true, `the app the person started already checks: ${JSON.stringify(by.c1.result ?? by.c1).slice(0, 2000)}`);
 
     // The guess is refused where it is wrong, and the refusal says what its code means, in the one result.
     assert.equal(by.c2.result.status, 1);

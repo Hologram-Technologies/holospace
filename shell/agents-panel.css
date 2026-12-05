@@ -13,3 +13,9 @@
 .app.fresh .composer { border-radius: 16px; }
 .app.fresh .suggest:not([hidden]) { display: inline-flex; }
 .app.fresh textarea { min-height: 56px; font-size: 14px; }
+
+/* One plain line per step (docs/Q-BOT-PHASE1.md): in front of the tool cards, the step under way moving. */
+.says { margin: 6px 0 4px; color: var(--muted); font-size: 12.5px; }
+.says .say { margin: 2px 0; }
+.says .say:not(.shimmer) { color: var(--muted); }
+.notice.restored { margin: 4px 0 10px; font-size: 11.5px; }

@@ -586,6 +586,8 @@ var init_agent_kernel = __esm({
       door: ["reversible", "core", "principal", "consent", "checks", "alternative"],
       extend: ["kind", "origin", "pin", "trust", "reach", "proof", "consent"],
       improve: ["proposer", "checks", "heldout", "seen", "target", "standing", "consent"],
+      roster: ["action", "principal", "target", "name", "reach", "consent"],
+      hold: ["holder", "event", "principal"],
       voice: ["principal", "action", "engine", "privacy", "consent"],
       turn: ["state", "event"],
       relay: ["step", "mark", "waiting", "text"],
@@ -595,7 +597,7 @@ var init_agent_kernel = __esm({
       end: ["quiet", "sounds"],
       manner: ["cue", "loaded"]
     });
-    GO = Object.freeze({ egress: ["direct", "relay"], secret: ["allow"], model: ["call"], context: ["admit", "untrusted"], tool: ["ok"], bridge: ["admit"], apply: ["apply"], memo: ["reuse"], toolchain: ["run"], hunk: ["accepted", "rejected", "pending"], ghost: ["show"], instruct: ["include"], exec: ["run"], taint: ["clean", "tainted"], index: ["index"], claim: ["verified"], remember: ["save"], weights: ["run"], review: ["admit"], policy: ["apply"], delegate: ["send", "run", "keep"], ingest: ["ingest"], extract: ["extract"], ground: ["admit", "mark"], cite: ["grounded"], publish: ["push"], curate: ["apply"], source: ["write"], extend: ["load"], improve: ["keep"], door: ["go"], voice: ["allow"], turn: ["idle", "listening", "hearing", "transcribing", "thinking", "speaking", "stay"], relay: ["send", "speak"], place: ["gpu", "try"], hear: ["large"], speak: ["stream", "try"], end: ["end"], manner: ["lively", "gentle"] });
+    GO = Object.freeze({ egress: ["direct", "relay"], secret: ["allow"], model: ["call"], context: ["admit", "untrusted"], tool: ["ok"], bridge: ["admit"], apply: ["apply"], memo: ["reuse"], toolchain: ["run"], hunk: ["accepted", "rejected", "pending"], ghost: ["show"], instruct: ["include"], exec: ["run"], taint: ["clean", "tainted"], index: ["index"], claim: ["verified"], remember: ["save"], weights: ["run"], review: ["admit"], policy: ["apply"], delegate: ["send", "run", "keep"], ingest: ["ingest"], extract: ["extract"], ground: ["admit", "mark"], cite: ["grounded"], publish: ["push"], curate: ["apply"], source: ["write"], extend: ["load"], improve: ["keep"], roster: ["allow"], hold: ["agent", "person"], budget: ["spend", "start", "finish"], door: ["go"], voice: ["allow"], turn: ["idle", "listening", "hearing", "transcribing", "thinking", "speaking", "stay"], relay: ["send", "speak"], place: ["gpu", "try"], hear: ["large"], speak: ["stream", "try"], end: ["end"], manner: ["lively", "gentle"] });
     WORD = /^[a-z]+$/;
     refuse = (code, message, extra = {}) => {
       throw Object.assign(new Error(message), { code, ...extra });
@@ -10814,6 +10816,75 @@ var ROLES = Object.freeze([
   Object.freeze({ "name": "reviewer", "effect": "write", "model": "strong", "tools": ["read_file", "list_files", "search", "diff", "lexlean_check", "prism.check"], "about": "Runs the checks and reads the diff, and reports what fails and why. Changes nothing of the model." }),
   Object.freeze({ "name": "designer", "effect": "write", "model": "fast", "tools": ["surface.read", "surface.patch", "read_file", "list_files"], "about": "Changes interfaces only by surface patches: words, order, components." })
 ]);
+var DESK = Object.freeze({
+  "agents.title": "Agents",
+  "agents.new": "New agent",
+  "agents.name": "Name",
+  "agents.hint": "Say what it is for in your first message.",
+  "agents.create": "Create agent",
+  "agents.cancel": "Cancel",
+  "agents.rename": "Rename",
+  "agents.save": "Save",
+  "agents.pin": "Pin",
+  "agents.unpin": "Unpin",
+  "agents.delete": "Delete",
+  "agents.delete.ask": "Delete {name}? Its conversation and its files are removed from this browser. This cannot be undone.",
+  "agents.primary": "Primary",
+  "agents.more": "More for {name}",
+  "agents.making": "Making {name}\u2026",
+  "agents.unchecked": "{name} was not kept: LexLean refused its module.",
+  "agents.details": "Details",
+  "agents.holds": "It may",
+  "agents.holds.read": "Read the project",
+  "agents.holds.write": "Change the project",
+  "agents.model": "Model",
+  "agents.model.q": "Q's model",
+  "agents.details.hint": "Never more than Q holds. Saving is your yes.",
+  "restore.stopped": "Stopped before it answered. What it wrote is on its branch.",
+  "hold.take": "Take over",
+  "hold.back": "Hand back",
+  "hold.agent.terminal": "Q may type here. Type or press Take over and it stops.",
+  "hold.agent.view": "Q may use the app. Click it or press Take over and it stops.",
+  "hold.person.terminal": "You hold the terminal. Q waits until you hand it back.",
+  "hold.person.view": "You hold the app. Q waits until you hand it back.",
+  "library.title": "Library",
+  "library.none": "Nothing made yet. What the agent writes is listed here.",
+  "library.kept": "kept",
+  "library.branch": "not kept yet",
+  "app.none": "No app is built yet. Ask Q to build it, or run build in the terminal.",
+  "app.building": "Opening the built app\u2026",
+  "app.blocked": "The built app did not verify, so it is not shown.",
+  "restore.note": "Earlier conversation, kept in this browser.",
+  "step.read_file": "Reading {what}",
+  "step.write_file": "Editing {what}",
+  "step.delete_file": "Deleting {what}",
+  "step.list_files": "Looking through the files",
+  "step.search": "Searching the project",
+  "step.run_command": "Running {what} in the terminal",
+  "step.lexlean_check": "Checking the model with LexLean",
+  "step.prism.check": "Proving the model",
+  "step.prism.build": "Building the app",
+  "step.prism.verify": "Verifying the built app",
+  "step.surface.patch": "Changing the interface {what}",
+  "step.view_read": "Reading the app's screen",
+  "step.view_press": "Pressing a control in the app",
+  "step.view_type": "Typing into the app",
+  "step.agents.start": "Starting a helper",
+  "step.other": "Working: {what}",
+  "step.held": "Waiting: you hold the {what}",
+  "roster.ask": "Q proposes this. It goes ahead on your yes.",
+  "roster.primary": "Q is the primary agent: it is not renamed or deleted, and what it may hold is set in Customize.",
+  "roster.missing": "No agent has that name. Choose one from the list, or create it first.",
+  "roster.taken": "An agent already has that name. Choose another.",
+  "roster.malformed": "A name is 1 to 30 letters, digits, spaces or hyphens, and starts with a letter.",
+  "roster.wider": "An agent holds no more than Q does. Give it less, or grant Q more in Customize first.",
+  "roster.owner": "Only you delete an agent or change what it may hold.",
+  "hold.held": "Not sent: you hold the {what}. Hand it back and Q carries on.",
+  "hold.owner": "Only you hand the input back.",
+  "budget.over": "Today's budget is spent. Raise it in Customize, or carry on tomorrow.",
+  "budget.full": "Every helper slot is busy. Q waits for one to finish.",
+  "budget.idle": "No helper is running."
+});
 
 // agent-panel.mjs
 init_store();

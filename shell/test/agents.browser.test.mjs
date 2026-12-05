@@ -138,7 +138,7 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
       await page.click("#start-pick");
       await page.waitForSelector("#pick:not([hidden])");
       assert.equal(await page.getAttribute("#pick-search", "placeholder"), "Search projects…");
-      assert.deepEqual(await page.$$eval("#pick h4, #pick .opt .name", (all) => all.map((x) => x.textContent)), ["Recents", "Start from scratch", "Hologram itself"]);
+      assert.deepEqual(await page.$$eval("#pick h4, #pick .opt .name", (all) => all.map((x) => x.textContent)), ["Recents", "Start from scratch", "Hologram itself", "Agents", "New agent"]);
       assert.equal(await page.getAttribute("#pick .opt", "aria-selected"), "true");
       await page.keyboard.press("Escape");
       await page.waitForSelector("#pick", { state: "hidden" });
@@ -181,10 +181,16 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
 
       // The right panel (agents-aside.mjs): closed until asked for; a tab of cards; the File tab opens the model first
       // and says what LexLean itself says of it; the Terminal tab runs LexLean in the project's own shell.
-      assert.equal(await page.isHidden("#aside"), true);
+      // The panel followed the agent while it worked (docs/Q-BOT-PHASE1.md): the terminal for prism.check, then the file
+      // it wrote, in front. Its tabs are closed here, and the panel is met again as a person opens it.
+      await page.waitForSelector("#aside:not([hidden])");
+      assert.deepEqual(await page.$$eval(".aside-tab [role=tab]", (all) => all.map((x) => [x.textContent, x.getAttribute("aria-selected")])), [["Terminal", "false"], [MODEL.split("/").pop(), "true"]]);
+      await page.click(".aside-tab.active .x");
+      await page.click(".aside-tab.active .x");
+      await page.waitForSelector("#aside", { state: "hidden" });
       await page.click("#aside-toggle");
       await page.waitForSelector("#aside:not([hidden])");
-      assert.deepEqual(await page.$$eval(".aside-card span", (all) => all.map((x) => x.textContent)), ["File", "Terminal", "Preview", "App ↗"]);
+      assert.deepEqual(await page.$$eval(".aside-card span", (all) => all.map((x) => x.textContent)), ["File", "Terminal", "Preview", "App"]);
       const beside = await page.evaluate(() => { const m = document.getElementById("main").getBoundingClientRect(), a = document.getElementById("aside").getBoundingClientRect(); return { chat: m.width, panel: a.width, right: innerWidth - a.right, top: a.top }; });
       assert.ok(beside.chat > 200 && beside.panel >= 300 && Math.abs(beside.right) < 1 && beside.top === 0, JSON.stringify(beside));
       await page.click('.aside-card[data-card="file"]');
@@ -201,7 +207,8 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
       await page.fill(".aside-line", "lexlean --version");
       await page.press(".aside-line", "Enter");
       await page.waitForFunction(() => /lexlean \d+\.\d+\.\d+/.test(document.querySelector(".aside-screen")?.textContent ?? ""), null, { timeout: 120_000, polling: 200 });
-      assert.match(await page.textContent(".aside-screen"), /^\$ lexlean --version\n/);
+      // The screen is the project's one: the line Q ran is on it, marked as Q's, and then the person's own.
+      assert.match(await page.textContent(".aside-screen"), /^Q\$ prism-code check \.\n[\s\S]*\n\$ lexlean --version\n/);
       assert.deepEqual(await page.$$eval(".aside-tab [role=tab]", (all) => all.map((x) => [x.textContent, x.getAttribute("aria-selected")])), [[MODEL.split("/").pop(), "false"], ["Terminal", "true"]]);
       // Expanded, the panel has the window but for the sidebar; closing its tabs closes it.
       await page.click('#aside [aria-label="Expand the panel"]');

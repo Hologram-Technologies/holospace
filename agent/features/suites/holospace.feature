@@ -222,6 +222,104 @@ Feature: holospace
     Then model/ids.toml names each of them for this claim, and none is unproved
     And requests that begin with improve are answered by the agent kernel, by HolospaceImprove
 
+  @HK-96 @build
+  Scenario: A named agent is made, renamed, pinned or deleted only as the roster allows: it never holds more than Q does, Q itself is never renamed or deleted, no two agents share a name, and only the person, with a fresh yes, deletes an agent or changes what it may hold
+    Given the model in app/src/HolospaceRosterProofs.lex.tex
+    When prism-code check proves its 20 theorems with Lean's kernel
+    Then model/ids.toml names each of them for this claim, and none is unproved
+    And requests that begin with roster are answered by the agent kernel, by HolospaceRoster
+
+  @HK-961 @build @rejects
+  Scenario: A rename, a deletion or a change of grants aimed at Q itself is refused
+    Given the model in app/src/HolospaceRoster.lex.tex
+    When a roster request meets the rule that answers primary
+    Then the answer is exactly: primary
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-962 @build @rejects
+  Scenario: A change to an agent that does not exist is refused
+    Given the model in app/src/HolospaceRoster.lex.tex
+    When a roster request meets the rule that answers missing
+    Then the answer is exactly: missing
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-963 @build @rejects
+  Scenario: A name another agent already has is refused
+    Given the model in app/src/HolospaceRoster.lex.tex
+    When a roster request meets the rule that answers taken
+    Then the answer is exactly: taken
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-964 @build @rejects
+  Scenario: A name that is not a name is refused
+    Given the model in app/src/HolospaceRoster.lex.tex
+    When a roster request meets the rule that answers malformed
+    Then the answer is exactly: malformed
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-965 @build @rejects
+  Scenario: An agent asked to hold more than Q holds is refused
+    Given the model in app/src/HolospaceRoster.lex.tex
+    When a roster request meets the rule that answers wider
+    Then the answer is exactly: wider
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-966 @build @rejects
+  Scenario: An agent's own attempt to delete an agent or change what one may hold is refused
+    Given the model in app/src/HolospaceRoster.lex.tex
+    When a roster request meets the rule that answers owner
+    Then the answer is exactly: owner
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-97 @build
+  Scenario: The person's input always takes a terminal or a View, an agent's input is accepted only while the agent holds it, and only the person hands it back: from the person taking it until they hand it back, no agent input is accepted
+    Given the model in app/src/HolospaceHoldProofs.lex.tex
+    When prism-code check proves its 7 theorems with Lean's kernel
+    Then model/ids.toml names each of them for this claim, and none is unproved
+    And requests that begin with hold are answered by the agent kernel, by HolospaceHold
+
+  @HK-971 @build @rejects
+  Scenario: An agent's input or take-over while the person holds the input is refused, and says to wait for the hand back
+    Given the model in app/src/HolospaceHold.lex.tex
+    When an agent sends input while the person holds it
+    Then the answer is exactly: held: the person holds the input; wait for the hand back
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-972 @build @rejects
+  Scenario: An agent's hand-back is refused: only the person hands the input back
+    Given the model in app/src/HolospaceHold.lex.tex
+    When an agent that holds the input tries to hand it back
+    Then the answer is exactly: refused: only the person hands the input back
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-98 @build
+  Scenario: What is spent in a day never passes the person's limit and the helpers running never pass the cap: a spend is allowed only when it fits what is left, a start only while a slot is free, and both hold from an empty day through every spend, start and finish
+    Given the model in app/src/HolospaceBudgetProofs.lex.tex
+    When prism-code check proves its 6 theorems with Lean's kernel
+    Then model/ids.toml names each of them for this claim, and none is unproved
+    And requests that begin with budget are answered by the agent kernel, by HolospaceBudget
+
+  @HK-981 @build @rejects
+  Scenario: A model call that does not fit what is left of the day's budget is refused, and says where the budget is raised
+    Given the model in app/src/HolospaceBudget.lex.tex
+    When a spend would take the day past its limit
+    Then the answer is exactly: over: today's budget is spent; raise it in AI settings
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-982 @build @rejects
+  Scenario: A helper or an agent's run is not started while as many run as the cap allows, and says to wait
+    Given the model in app/src/HolospaceBudget.lex.tex
+    When a start is asked with every slot busy
+    Then the answer is exactly: full: every helper slot is busy; wait for one to finish
+    And prism-code build replays an acceptance vector answered with that text
+
+  @HK-983 @build @rejects
+  Scenario: A finish with nothing running is refused
+    Given the model in app/src/HolospaceBudget.lex.tex
+    When a finish is asked with no helper running
+    Then the answer is exactly: idle: no helper is running, so none can finish
+    And prism-code build replays an acceptance vector answered with that text
+
   @CP-C1 @open
   Scenario: Tab next-edit completion: through a granted provider, and in the tab on a pinned local model (Qwen2.5-Coder-0.5B Q4_0, wllama 4.0.0) after a GPU canary; an 8-token completion measured at p50 75 ms on Chrome WebGPU, 95 ms on Chromium with four isolated threads, 391 ms on WebKit, about 1 s on Firefox CPU, against a 150 ms budget; AMD RDNA 3, Windows 11
     Given the Holospace shell's tests agent-local.browser.test.mjs, agent-phase2.browser.test.mjs, ide-extension.test.mjs

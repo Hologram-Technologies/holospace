@@ -306,6 +306,26 @@
         el("button", { class: "btn primary", on: { click: () => vscode.postMessage({ type: "adopt", consent: true }) } }, "Keep skill")));
   }
 
+  // The plain lines a host said of a run's steps: each one line, the last one moving while the run is under way.
+  const saysOf = (m, moving = true) => (m.says?.length ? [el("div", { class: "says", role: "status" }, m.says.map((line, i) => el("div", { class: `say${moving && i === m.says.length - 1 ? " shimmer" : ""}`, text: line })))] : []);
+  // A conversation the holospace kept (agent-session.mjs restore) comes back as it was: each chat a tab under its own
+  // name, so a follow-up continues it; what was said, what was answered, and the steps taken, as cards. It is put
+  // only while nothing runs: into a panel where nothing has been said, or, when the host says the panel now shows another
+  // project (`replace`), in place of the chats that were open, which were the other project's.
+  // A run that stopped before it answered comes back as it was left: what it said, its steps, and that it stopped.
+  function restoreChats(chats, note, replace = false, stopped = "") {
+    const tabs = (Array.isArray(chats) ? chats : []).filter((c) => /^[A-Za-z0-9._:-]{1,64}$/.test(c?.chat ?? "") && Array.isArray(c.turns) && c.turns.length).slice(-8).map((c) => ({
+      id: c.chat,
+      title: ((t) => (t.length > 48 ? `${t.slice(0, 47)}…` : t))(String(c.turns[0].person ?? "") || "Chat"),
+      thread: [...(typeof note === "string" && note ? [{ role: "note", text: note.slice(0, 200) }] : []), ...c.turns.flatMap((x, n) => [
+        { role: "user", text: String(x.person ?? ""), pills: [], mode: "agent" },
+        { role: "assistant", text: String(x.answer ?? ""), calls: (Array.isArray(x.steps) ? x.steps : []).slice(0, 200).map((s, i) => ({ id: `kept-${n}-${i}`, name: String(s.name ?? ""), answer: String(s.answer ?? ""), input: {} })), grounding: null },
+        ...(x.stopped ? [{ role: "error", text: String(stopped || `Stopped. What ${AGENT} wrote so far is on its branch, for you to keep or undo.`).slice(0, 200) }] : [])])],
+    }));
+    if (state.running == null && (replace === true || (tabs.length && state.tabs.every((x) => x.thread.length === 0)))) { state.tabs = tabs.length ? tabs : [newTab()]; state.tab = state.tabs.length - 1; state.pills = []; state.review = []; state.kept = false; state.helpers = []; state.skill = null; paint(); drawThread(); }
+    requestAnimationFrame(() => vscode.postMessage({ type: "restored", chats: tabs.length }));
+  }
+
   function drawThread() {
     // A card that stands on its own (data-loose) stays until it is answered; the rest is drawn again.
     thread.replaceChildren(...[...thread.children].filter((c) => c.dataset.loose));
@@ -317,15 +337,18 @@
           !m.waits ? el("button", { class: "restore fork", title: "Continue from before this message in a chat of its own", on: { click: () => forkAt(state.thread.indexOf(m)) } }, icon("branch"), "Fork from here") : null,
           m.checkpoint != null ? el("button", { class: "restore", title: "Put the files back as they were before this message", on: { click: () => vscode.postMessage({ type: "restore", n: m.checkpoint }) } }, icon("restore"), "Restore checkpoint") : null));
       } else if (m.role === "assistant") {
-        thread.append(el("div", { class: "msg assistant" }, ...(m.calls ?? []).flatMap(toolCard), ...renderMarkdown(m.text), ...grounded(m.grounding),
+        thread.append(el("div", { class: "msg assistant" }, ...saysOf(m, false), ...(m.calls ?? []).flatMap(toolCard), ...renderMarkdown(m.text), ...grounded(m.grounding),
           m === state.thread.filter((x) => x.role === "assistant").at(-1) && learnable(m.calls) && !state.skill ? el("button", { class: "restore", title: `Make what ${AGENT} just did a skill it can run again`, on: { click: () => vscode.postMessage({ type: "learn", model: state.model }) } }, icon("branch"), "Save as skill") : null));
       } else if (m.role === "thinking") {
         // Live progress: tool cards as they happen and the answer as it streams, until the final answer replaces it.
-        const live = el("div", { class: "msg assistant" }, ...m.calls.flatMap(toolCard), ...(m.streamed ? renderMarkdown(m.streamed) : []), ...(m.asking ?? []).map((c) => approval(m, c)));
-        if (!m.streamed) live.append(el("div", { class: "thinking" }, el("span", { class: "shimmer", text: m.text })));
+        // One plain line per step, in front (a host that follows the work says them: stream kind "progress"); the
+        // tool cards stay, after the lines, for whoever wants the detail.
+        const live = el("div", { class: "msg assistant" }, ...saysOf(m), ...m.calls.flatMap(toolCard), ...(m.streamed ? renderMarkdown(m.streamed) : []), ...(m.asking ?? []).map((c) => approval(m, c)));
+        if (!m.streamed && !m.says?.length) live.append(el("div", { class: "thinking" }, el("span", { class: "shimmer", text: m.text })));
         thread.append(live);
       }
       else if (m.role === "error") thread.append(el("div", { class: "error", role: "alert", text: m.text }));
+      else if (m.role === "note") thread.append(el("div", { class: "notice restored", text: m.text }));
     }
     const helping = helpersCard();
     if (helping) thread.append(helping);
@@ -538,6 +561,7 @@
         : { role: "assistant", text: m.result?.answer ?? (m.result?.stopped ? "Stopped after the most steps one request may take." : ""), calls: m.result?.calls ?? [], grounding: m.result?.grounding ?? null };
       // The answer goes where its progress was: under its own question, above anything queued after it.
       const was = at.thread.findIndex((x) => x.role === "thinking" && x.id === m.id);
+      if (was >= 0 && at.thread[was].says?.length && said.role === "assistant") said.says = at.thread[was].says;
       const under = was >= 0 ? was : user ? at.thread.indexOf(user) + 1 : at.thread.length;
       at.thread = at.thread.filter((x) => x.role !== "thinking");
       at.thread.splice(Math.min(under, at.thread.length), 0, said);
@@ -554,6 +578,7 @@
       const live = tabOf(m.stream)?.thread.find((x) => x.role === "thinking" && x.id === m.stream);
       if (!live || state.running !== m.stream) return; // a stopped request's progress is not shown
       if (m.kind === "context") { tabOf(m.stream).context = { used: m.used, window: m.window, parts: m.parts ?? {}, compacted: m.compacted ?? 0 }; paintRing(); return; }
+      if (m.kind === "progress") { if (typeof m.text === "string" && m.text) (live.says ??= []).push(m.text.slice(0, 200)); schedule(); return; }
       if (m.kind === "text") live.streamed += m.text;
       else if (m.kind === "tool") live.calls.push({ id: m.id, name: m.name, input: m.input, answer: "running" });
       else if (m.kind === "calls") { for (const c of m.calls ?? []) { const at = live.calls.find((x) => x.id === c.id); if (at) Object.assign(at, c); else live.calls.push(c); } if ((m.calls ?? []).some((c) => String(c.name).startsWith("agents."))) vscode.postMessage({ type: "helpers" }); }
@@ -588,6 +613,7 @@
     }
     if (m.type === "extensions") { const ok = (e) => /^[a-z0-9][a-z0-9._-]{0,47}$/.test(e?.name ?? ""); projectExtras = [...(Array.isArray(m.skills) ? m.skills : []).filter(ok).map((e) => ({ name: `/${e.name}`, use: { kind: "skill", name: e.name }, does: String(e.description ?? "").slice(0, 120) })), ...(Array.isArray(m.agents) ? m.agents : []).filter(ok).map((e) => ({ name: `/${e.name}`, use: { kind: "agent", name: e.name }, does: String(e.description ?? "").slice(0, 120) }))].slice(0, 60); }
     else if (m.type === "fill") { if (typeof m.text === "string") { input.value = m.text.slice(0, 10000); paint(); input.focus(); } }
+    else if (m.type === "restore") { restoreChats(m.chats, m.note, m.replace === true, typeof m.stopped === "string" ? m.stopped : ""); }
     else if (m.type === "new") { reset(); if (typeof m.prompt === "string" && m.prompt.trim()) { input.value = m.prompt; paint(); submit(); } }
     // Cursor's keys pressed outside this panel (the extension's commands): cancel what is running; the next mode.
     else if (m.type === "stop") { if (state.running) stop(); }

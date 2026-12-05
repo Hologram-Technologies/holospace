@@ -1,0 +1,47 @@
+{
+ "schema": "holospace/kernel-machine/1",
+ "name": "holospace-hold",
+ "word": "hold",
+ "title": "Who holds the input of a terminal or a View (HK-97)",
+ "module": "HolospaceHold",
+ "written": "by hand: agent/app/src/HolospaceHold.lex.tex is the source, and this file lists its fields, its proofs and its examples",
+ "purpose": "decide, for each input, take-over and hand-back on a terminal or a View, who holds its input afterwards and whether the act is accepted",
+ "statement": "The person's input always takes a terminal or a View, an agent's input is accepted only while the agent holds it, and only the person hands it back: from the person taking it until they hand it back, no agent input is accepted",
+ "fields": [
+  {"kind": "choice", "name": "holder", "values": ["agent", "person"], "means": "who holds the input before this act"},
+  {"kind": "choice", "name": "event", "values": ["input", "take", "handback"], "means": "a key or pointer input, taking the input over, or handing it back"},
+  {"kind": "choice", "name": "principal", "values": ["person", "agent"], "means": "who acts"}
+ ],
+ "state": {"holder": "who holds the input", "leaked": "how many agent inputs were accepted while the person held it; the invariant is that this stays 0"},
+ "initial": {"holder": "agent", "leaked": 0},
+ "answers": {
+  "agent": "accepted, and the agent holds the input",
+  "person": "accepted, and the person holds the input",
+  "held: the person holds the input; wait for the hand back": "refused: an agent acted while the person holds the input",
+  "refused: only the person hands the input back": "refused: an agent tried to hand the input back"
+ },
+ "theorems": ["holdInitialHolds", "holdInputKeepsHolds", "holdTakeKeepsHolds", "holdHandbackKeepsHolds", "holdPersonWinsHolds", "holdAgentNeverTakesHolds", "holdHandbackIsThePersonsHolds"],
+ "failures": [
+  {"id": "HK-971", "answer": "held: the person holds the input; wait for the hand back", "statement": "An agent's input or take-over while the person holds the input is refused, and says to wait for the hand back", "when": "an agent sends input while the person holds it"},
+  {"id": "HK-972", "answer": "refused: only the person hands the input back", "statement": "An agent's hand-back is refused: only the person hands the input back", "when": "an agent that holds the input tries to hand it back"}
+ ],
+ "defect": {"guarantee": "HK-97", "defect": "An agent's input is accepted while the person holds the input", "find": "((not (holder =? (holdHolderPerson))) && (not (event =? (holdEventHandback))))", "replace": "(not (event =? (holdEventHandback)))"},
+ "vectors": [
+  {"request": "agent input agent", "response": "agent"},
+  {"request": "agent take agent", "response": "agent"},
+  {"request": "agent handback agent", "response": "refused: only the person hands the input back"},
+  {"request": "agent input person", "response": "person"},
+  {"request": "agent take person", "response": "person"},
+  {"request": "agent handback person", "response": "agent"},
+  {"request": "person input agent", "response": "held: the person holds the input; wait for the hand back"},
+  {"request": "person take agent", "response": "held: the person holds the input; wait for the hand back"},
+  {"request": "person handback agent", "response": "held: the person holds the input; wait for the hand back"},
+  {"request": "person input person", "response": "person"},
+  {"request": "person take person", "response": "person"},
+  {"request": "person handback person", "response": "agent"},
+  {"request": "person input", "response": "invalid"},
+  {"request": "person input agent agent", "response": "invalid"},
+  {"request": "nobody input agent", "response": "invalid"},
+  {"request": "", "response": "invalid"}
+ ]
+}

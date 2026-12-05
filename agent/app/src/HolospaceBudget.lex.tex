@@ -1,0 +1,246 @@
+\begin{lexlean}{HolospaceBudget}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.Bytes}
+\importmodule{Foundation.View.Text.V1.Model}
+\title{Text application model}
+\begin{semanticmodule}
+definition{name: budgetEventSpend, parameters: [], result: Nat, body: 0}
+
+definition{name: budgetEventStart, parameters: [], result: Nat, body: 1}
+
+definition{name: budgetEventFinish, parameters: [], result: Nat, body: 2}
+
+definition{name: budgetAnswerSpend, parameters: [], result: Nat, body: 0}
+
+definition{name: budgetAnswerStart, parameters: [], result: Nat, body: 1}
+
+definition{name: budgetAnswerFinish, parameters: [], result: Nat, body: 2}
+
+definition{name: budgetAnswerOver, parameters: [], result: Nat, body: 3}
+
+definition{name: budgetAnswerFull, parameters: [], result: Nat, body: 4}
+
+definition{name: budgetAnswerIdle, parameters: [], result: Nat, body: 5}
+
+definition{name: budgetDigitsMaximum, parameters: [], result: Nat, body: 9}
+
+structure{
+  name: BudgetRequest,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: event, type: Nat},
+    {name: limit, type: Nat},
+    {name: spent, type: Nat},
+    {name: amount, type: Nat},
+    {name: cap, type: Nat},
+    {name: running, type: Nat}
+  ]
+}
+
+definition{
+  name: budgetInitialSpent,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: budgetInitialRunning,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: budgetWithin,
+  parameters: [limit : Nat, spent : Nat, cap : Nat, running : Nat],
+  result: Bool,
+  body: ((spent <=? limit) && (running <=? cap))
+}
+
+definition{
+  name: budgetAllows,
+  parameters: [event : Nat, limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Bool,
+  body: ((((event =? (budgetEventSpend)) && ((spent + amount) <=? limit)) || ((event =? (budgetEventStart)) && (running <? cap))) || (((not (event =? (budgetEventSpend))) && (not (event =? (budgetEventStart)))) && (0 <? running)))
+}
+
+definition{
+  name: budgetSpentNext,
+  parameters: [event : Nat, limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Nat,
+  body: (if ((event =? (budgetEventSpend)) && (budgetAllows event limit spent amount cap running)) then (spent + amount) else spent)
+}
+
+definition{
+  name: budgetRunningNext,
+  parameters: [event : Nat, limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Nat,
+  body: (if (budgetAllows event limit spent amount cap running) then (if (event =? (budgetEventStart)) then (running + 1) else (if (event =? (budgetEventFinish)) then (prim subtract running 1 : Nat) else running)) else running)
+}
+
+definition{
+  name: budgetJudge,
+  parameters: [event : Nat, limit : Nat, spent : Nat, amount : Nat, cap : Nat, running : Nat],
+  result: Nat,
+  body: (if (event =? (budgetEventSpend)) then (if (budgetAllows event limit spent amount cap running) then (budgetAnswerSpend) else (budgetAnswerOver)) else (if (event =? (budgetEventStart)) then (if (budgetAllows event limit spent amount cap running) then (budgetAnswerStart) else (budgetAnswerFull)) else (if (budgetAllows event limit spent amount cap running) then (budgetAnswerFinish) else (budgetAnswerIdle))))
+}
+
+definition{
+  name: budgetByteAt,
+  parameters: [s : Bytes, i : Nat],
+  result: (Option Nat),
+  body: (match (prim index s i : (Option UInt8))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some b => (ctor Option.some [Nat] (prim to_nat b : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetSliceOf,
+  parameters: [s : Bytes, start : Nat, count : Nat],
+  result: Bytes,
+  body: (match (prim slice s start count : (Option Bytes))
+    | Option.none => 0x
+    | Option.some part => part)
+}
+
+definition{
+  name: budgetFieldEnd,
+  parameters: [s : Bytes, i : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => i
+    | Nat.succ rest => (match (budgetByteAt s i)
+      | Option.none => i
+      | Option.some d => (if (d =? 32) then i else (budgetFieldEnd s (i + 1) rest)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: budgetTimesTen,
+  parameters: [x : Nat],
+  result: Nat,
+  body: (let d : Nat := (x + x); (let q : Nat := (d + d); ((q + q) + d)))
+}
+
+definition{
+  name: budgetDigits,
+  parameters: [s : Bytes, i : Nat, acc : Nat, fuel : Nat],
+  result: (Option Nat),
+  body: (match fuel
+    | Nat.zero => (ctor Option.some [Nat] acc)
+    | Nat.succ rest => (match (budgetByteAt s i)
+      | Option.none => (ctor Option.some [Nat] acc)
+      | Option.some d => (if ((48 <=? d) && (d <=? 57)) then (budgetDigits s (i + 1) ((budgetTimesTen acc) + (prim subtract d 48 : Nat)) rest) else (ctor Option.none [Nat])))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: budgetLeadingZero,
+  parameters: [part : Bytes],
+  result: Bool,
+  body: (match (budgetByteAt part 0)
+    | Option.none => false
+    | Option.some d => ((d =? 48) && (1 <? (Foundation.Bytes::byteLength part)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetNumber,
+  parameters: [part : Bytes],
+  result: (Option Nat),
+  body: (let n : Nat := (Foundation.Bytes::byteLength part); (if (n =? 0) then (ctor Option.none [Nat]) else (if ((budgetDigitsMaximum) <? n) then (ctor Option.none [Nat]) else (if (budgetLeadingZero part) then (ctor Option.none [Nat]) else (budgetDigits part 0 0 n))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetParseEvent,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x7370656e64 : Bool) then (ctor Option.some [Nat] (budgetEventSpend)) else (if (prim equal value 0x7374617274 : Bool) then (ctor Option.some [Nat] (budgetEventStart)) else (if (prim equal value 0x66696e697368 : Bool) then (ctor Option.some [Nat] (budgetEventFinish)) else (ctor Option.none [Nat]))))
+}
+
+definition{
+  name: budgetDecodeField6,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat, v5 : Nat],
+  result: (Option BudgetRequest),
+  body: (let e : Nat := (budgetFieldEnd s start (Foundation.Bytes::byteLength s)); (match (budgetNumber (budgetSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [BudgetRequest])
+    | Option.some v6 => (if (e =? (Foundation.Bytes::byteLength s)) then (ctor Option.some [BudgetRequest] (record BudgetRequest {event := v1, limit := v2, spent := v3, amount := v4, cap := v5, running := v6})) else (ctor Option.none [BudgetRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetDecodeField5,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat],
+  result: (Option BudgetRequest),
+  body: (let e : Nat := (budgetFieldEnd s start (Foundation.Bytes::byteLength s)); (match (budgetNumber (budgetSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [BudgetRequest])
+    | Option.some v5 => (if (e <? (Foundation.Bytes::byteLength s)) then (budgetDecodeField6 s (e + 1) v1 v2 v3 v4 v5) else (ctor Option.none [BudgetRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetDecodeField4,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat],
+  result: (Option BudgetRequest),
+  body: (let e : Nat := (budgetFieldEnd s start (Foundation.Bytes::byteLength s)); (match (budgetNumber (budgetSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [BudgetRequest])
+    | Option.some v4 => (if (e <? (Foundation.Bytes::byteLength s)) then (budgetDecodeField5 s (e + 1) v1 v2 v3 v4) else (ctor Option.none [BudgetRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetDecodeField3,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat],
+  result: (Option BudgetRequest),
+  body: (let e : Nat := (budgetFieldEnd s start (Foundation.Bytes::byteLength s)); (match (budgetNumber (budgetSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [BudgetRequest])
+    | Option.some v3 => (if (e <? (Foundation.Bytes::byteLength s)) then (budgetDecodeField4 s (e + 1) v1 v2 v3) else (ctor Option.none [BudgetRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetDecodeField2,
+  parameters: [s : Bytes, start : Nat, v1 : Nat],
+  result: (Option BudgetRequest),
+  body: (let e : Nat := (budgetFieldEnd s start (Foundation.Bytes::byteLength s)); (match (budgetNumber (budgetSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [BudgetRequest])
+    | Option.some v2 => (if (e <? (Foundation.Bytes::byteLength s)) then (budgetDecodeField3 s (e + 1) v1 v2) else (ctor Option.none [BudgetRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetDecodeField1,
+  parameters: [s : Bytes, start : Nat],
+  result: (Option BudgetRequest),
+  body: (let e : Nat := (budgetFieldEnd s start (Foundation.Bytes::byteLength s)); (match (budgetParseEvent (budgetSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [BudgetRequest])
+    | Option.some v1 => (if (e <? (Foundation.Bytes::byteLength s)) then (budgetDecodeField2 s (e + 1) v1) else (ctor Option.none [BudgetRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: budgetEncodeAnswer,
+  parameters: [code : Nat],
+  result: Bytes,
+  body: (if (code =? (budgetAnswerSpend)) then 0x7370656e64 else (if (code =? (budgetAnswerStart)) then 0x7374617274 else (if (code =? (budgetAnswerFinish)) then 0x66696e697368 else (if (code =? (budgetAnswerOver)) then 0x6f7665723a20746f646179277320627564676574206973207370656e743b20726169736520697420696e2041492073657474696e6773 else (if (code =? (budgetAnswerFull)) then 0x66756c6c3a2065766572792068656c70657220736c6f7420697320627573793b207761697420666f72206f6e6520746f2066696e697368 else (if (code =? (budgetAnswerIdle)) then 0x69646c653a206e6f2068656c7065722069732072756e6e696e672c20736f206e6f6e652063616e2066696e697368 else 0x696e76616c6964))))))
+}
+
+definition{
+  name: budgetDispatch,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (112 <? (Foundation.Bytes::byteLength value)) then 0x696e76616c6964 else (match (budgetDecodeField1 value 0)
+    | Option.none => 0x696e76616c6964
+    | Option.some r => (budgetEncodeAnswer (budgetJudge (project r event) (project r limit) (project r spent) (project r amount) (project r cap) (project r running))))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

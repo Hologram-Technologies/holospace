@@ -12,6 +12,7 @@ import { agentTools } from "./agent-tools.mjs";
 import { createMemo } from "./agent-memo.mjs";
 import { agentSession } from "./agent-session.mjs";
 import { dailyBudget, grantFor } from "./agent-grants.mjs";
+import { storedBudget } from "./agent-budget.mjs";
 import { SKIPPED_FOLDERS } from "./toolchain-job.mjs";
 import { labelOf } from "./store.mjs";
 import { openLocalChat, setLocalOpener } from "./agent-local-chat.mjs";
@@ -49,12 +50,14 @@ export async function mirrorOf(workspace, { root = "/workspace", limit = 20000 }
  * holospace of the agent's own), made at the first verb the agent runs: without it prism-code's and LexLean's verbs
  * answer that no Prism shell is attached, which is all an agent could do in the page before this was given.
  */
-export function sessionOn({ kernels, vault, store, live, branch, settings, session, root = "/workspace", execFor = null, wrap = (tools) => tools, plugins = null, onHelpers = () => {}, catalogue = null }) {
+export function sessionOn({ kernels, vault, store, live, branch, settings, session, root = "/workspace", execFor = null, wrap = (tools) => tools, plugins = null, onHelpers = () => {}, catalogue = null, budget = null }) {
   const granted = settings?.models?.[0] ? grantFor(settings, settings.models[0].model) : null;
   // Each branch runs prism-code's verbs in a project holospace of its own, made at its first verb (Q's and each helper's).
+  // The options go with the line: `verb` says the line is a prism-code verb, whose writes are the toolchain's (HK-71).
+  // Dropped, every verb's own output (build's CONFORMANCE.md, init's template) was refused as the agent's write.
   const execOf = (b) => {
     let made = null;
-    return execFor ? async (line) => (await (made ??= Promise.resolve(execFor(b)).catch((error) => { made = null; throw error; })))(line) : null;
+    return execFor ? async (line, options) => (await (made ??= Promise.resolve(execFor(b)).catch((error) => { made = null; throw error; })))(line, options) : null;
   };
   // `wrap` adds tools the page has and this module does not know of (the network's: agent-net.mjs; the app's View:
   // agent-drive.mjs). It is given the settings too, for a tool that follows the person's run mode. `plugins` are the
@@ -62,14 +65,16 @@ export function sessionOn({ kernels, vault, store, live, branch, settings, sessi
   const toolsOn = (b) => wrap(agentTools({ kernels, branch: b, store, root, exec: execOf(b), runMode: settings?.runMode ?? "ask", allowlist: settings?.allowlist ?? [], plugins, catalogue, personSkills: async () => (typeof settings?.skillsNow === "function" ? await settings.skillsNow() : []) }), settings);
   return agentSession({ kernels, vault, store, live, branch, tools: toolsOn(branch), memo: createMemo({ kernels }), session, root,
     model: granted ? { provider: granted.provider, grant: granted.grant } : { provider: null, grant: null },
-    settings: { ...(settings ?? {}), allowed: settings?.allowed ?? "read", budget: dailyBudget(settings) }, helperTools: toolsOn, onHelpers });
+    settings: { ...(settings ?? {}), allowed: settings?.allowed ?? "read", 
+      // The day's budget is stored and decided by the budget word (HK-98) wherever the kernel has it; a caller may give its own.
+      budget: budget ?? (kernels?.budget ? storedBudget({ kernels, store, settings: () => settings }) : dailyBudget(settings)) }, helperTools: toolsOn, onHelpers });
 }
 
 /**
  * The page's agent for the IDE: { ai, live }. `workspace` is the holospace's gated workspace; `settings()` gives the
  * effective settings or null. `ai.branch.promote` also writes each accepted change to `workspace`. `execFor` as sessionOn takes it.
  */
-export async function pageAgent({ kernels, store, workspace, vault, settings, session = "ide", root = "/workspace", execFor = null, check = null, wrap, plugins = null, onHelpers = () => {}, catalogue = null, skills = async () => [] }) {
+export async function pageAgent({ kernels, store, workspace, vault, settings, session = "ide", root = "/workspace", execFor = null, check = null, wrap, plugins = null, onHelpers = () => {}, catalogue = null, skills = async () => [], budget = null, transcript = session }) {
   // The model in the tab, should the person have granted it (agent-local-chat.mjs): opened from this page's store, the
   // grant being their yes to fetch it once, at the first call that names it.
   setLocalOpener(() => openLocalChat({ kernels, store, approval: true }));
@@ -77,7 +82,9 @@ export async function pageAgent({ kernels, store, workspace, vault, settings, se
   const branch = await openBranch({ kernels, store, live, session, root });
   // Trust and the granted models are read from the settings when they are needed, so a yes the person gives, or a
   // model they grant, counts at once.
-  const s = sessionOn({ kernels, vault, store, live, branch, settings: { ...((await settings()) ?? {}), trustNow: async () => (await settings())?.trust ?? null, modelsNow: async () => (await settings())?.models ?? [], skillsNow: skills }, session, root, execFor, wrap, plugins, onHelpers, catalogue });
+  const s = sessionOn({ kernels, vault, store, live, branch, settings: { ...((await settings()) ?? {}), trustNow: async () => (await settings())?.trust ?? null, modelsNow: async () => (await settings())?.models ?? [], skillsNow: skills },
+    // The branch is the session's; the transcript may be a chain of the caller's own naming (a page with many projects gives each its own).
+    session: transcript, root, execFor, wrap, plugins, onHelpers, catalogue, budget });
   // The person's own changes since the copy was made (docs/SELF-EDIT-STRESS.md): the copy is read once, when the
   // project opens, and the person goes on writing their project (the editor, a terminal, a build). Before the agent
   // reads and before a review is shown, each file of the workspace that differs from the copy is read again into it.

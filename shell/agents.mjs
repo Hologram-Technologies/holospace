@@ -32,6 +32,16 @@ import { projectIn } from "./toolchain.mjs";
 import { openPlugins } from "./agent-plugins.mjs";
 import { addSkill, openCatalogue } from "./agent-catalogue.mjs";
 import { ask as askWord } from "./agent-kernel.mjs";
+// Q's desk (docs/Q-BOT-PHASE1.md): named agents, who holds the terminal and the app, one plain line per step, the Library.
+import { agentsSide } from "./agents-roster.mjs";
+import { classWithin, pathOf, readAgent } from "./agent-roster.mjs";
+import { openHold, withHold } from "./agent-hold.mjs";
+import { withDriveTools } from "./agent-drive.mjs";
+import { openLibrary } from "./agent-library.mjs";
+import { storedBudget } from "./agent-budget.mjs";
+import { sayWith } from "./desk-words.mjs";
+import { conversationsOf } from "./agent-session.mjs";
+import { DESK } from "./ui-surfaces.mjs";
 
 const $ = (id) => document.getElementById(id);
 const enc = new TextEncoder();
@@ -122,6 +132,101 @@ async function pluginsOf(h) {
   })());
 }
 
+// ---- Q's desk ----------------------------------------------------------------------------------------------------------
+/** The person's day, stored (agent-budget.mjs): one for every project of this page. */
+const budgetOf = (h) => (state.budget ??= storedBudget({ kernels: h.kernels, store: h.store, key: "person", settings: () => readSettings(h.store, HOME) }));
+/** What the measurements of docs/Q-BOT-PHASE1.md read: milliseconds, each written once when it happens. */
+state.timings = {};
+const holdWatchers = new Set();
+/**
+ * One project's desk: who holds its terminal and its app (the hold word decides), the step the agent is on said in
+ * one plain line, and the project's built app for the App tab.
+ */
+function deskOf(h) {
+  const hold = openHold({ kernels: h.kernels });
+  const desk = { hold, built: null, frame: null, driven: null, stopView: null,
+    /** The mounted View, for the agent's view tools, or null when none is on screen. */
+    view: () => (desk.driven && desk.frame?.isConnected && !desk.frame.hidden ? desk.driven : null),
+    step(id, step) {
+      if (state.open?.id !== id) return;
+      panel.follow(step);
+      const what = String(step.input?.path ?? step.input?.command ?? step.input?.dir ?? step.input?.name ?? "").slice(0, 80);
+      // A step refused because the person holds the surface is said as waiting, in the desk's words.
+      const held = step.phase === "done" && step.surface && /^held:/.test(String(step.answer));
+      if (state.streaming != null && (step.phase === "start" || held)) post({ type: "stream", stream: state.streaming, kind: "progress", text: held ? sayWith(DESK, "step.held", { what: step.surface === "view" ? "app" : "terminal" }) : sayWith(DESK, DESK[`step.${step.name}`] ? `step.${step.name}` : "step.other", { what: what || step.name }) });
+    } };
+  hold.watch((surface, holder, { ms }) => { if (holder === "person") state.timings.takeover = ms; for (const f of holdWatchers) f(surface, holder); });
+  return desk;
+}
+/** The open project's hold, as the panel takes it: with no project open the agent holds, and nothing is asked. */
+const holdNow = Object.freeze({
+  holder: (surface) => state.open?.desk.hold.holder(surface) ?? "agent",
+  take: (surface) => state.open?.desk.hold.take(surface),
+  handBack: (surface) => state.open?.desk.hold.handBack(surface),
+  personInput: (surface) => state.open?.desk.hold.personInput(surface),
+  watch: (f) => { holdWatchers.add(f); return () => holdWatchers.delete(f); },
+});
+/**
+ * The open project's built app, mounted in the App tab's frame: the newest holo Q built (else the person's own
+ * build), opened by the launch verdict as every app is, and shown only when it verifies. Its View is sealed off as
+ * every View is (view.mjs), and its requests are answered by the verified app.
+ */
+async function mountApp(frame) {
+  const project = state.open;
+  if (!project) return { shown: false, why: "none" };
+  const holo = /(^|\/)\.prism\/build\/[^/]+\.holo$/;
+  let bytes = null;
+  for (const workspace of [project.desk.built, project.space.workspace]) {
+    if (!workspace || bytes) continue;
+    const found = (await walk(workspace, { path: "", limit: 4000 }).catch(() => [])).filter((e) => !e.dir && holo.test(e.path));
+    if (found.length) bytes = await workspace.readFile(found[0].path).catch(() => null);
+  }
+  if (!bytes) return { shown: false, why: "none" };
+  const opened = await state.h.open(new Uint8Array(bytes));
+  if (opened.verdict !== "verified") return { shown: false, why: "blocked" };
+  if (!opened.view) return { shown: false, why: "none" };
+  const { driveView, mountView, serveIntents, serveTouched, viewDocument, viewFiles } = await import("./view.mjs");
+  const runner = state.h.run(opened);
+  project.desk.stopView?.();
+  const stops = [serveIntents(frame, async (request) => (await runner.step(request)).at(-1) ?? ""),
+    // The person's own press or key in the app takes it (the hold word decides): Q's next input there is refused.
+    serveTouched(frame, () => { if (project.desk.hold.holder("view") !== "person") project.desk.hold.personInput("view"); })];
+  project.desk.stopView = () => { for (const stop of stops) stop?.(); };
+  await mountView(frame, viewDocument(viewFiles(opened.view), { local: {} }));
+  project.desk.frame = frame;
+  project.desk.driven = driveView(frame);
+  return { shown: true };
+}
+/** What the agent produced in the open project (agent-library.mjs): what is on its branch, then what was kept. */
+async function libraryNow() {
+  const project = state.open;
+  if (!project) return [];
+  const changed = await door("ai.review", {}).catch(() => []);
+  return project.library.list(changed.map((f) => ({ path: f.path, deleted: f.change === "deleted" })));
+}
+/** A file as it is on the agent's branch, when the branch holds one the person has not kept; else null. */
+async function branchFile(path) {
+  const project = state.open;
+  if (!project) return null;
+  const changed = await door("ai.review", {}).catch(() => []);
+  if (!changed.some((f) => f.path === path)) return null;
+  try { const bytes = project.ai.branch.vfs.fs.readFile(`/workspace/${path}`); return typeof bytes === "string" ? enc.encode(bytes) : bytes; } catch { return null; }
+}
+/** What is kept of a project is removed from this browser: its files, its conversation, its Library, its place in the list. */
+async function forgetProject(id) {
+  const h = await library();
+  const space = await h.blank({ id }).catch(() => null);
+  if (space) for (const e of await walk(space.workspace, { path: "", limit: 20000 }).catch(() => [])) if (!e.dir) await space.workspace.delete(e.path).catch(() => null);
+  await h.store.deleteTag?.(`agent/${transcriptOf(id)}`, "head").catch?.(() => null);
+  await openLibrary({ store: h.store, key: id }).clear().catch(() => null);
+  remember(remembered().filter((p) => p.id !== id));
+  if (localStorage.getItem(LAST) === id) localStorage.removeItem(LAST);
+}
+/** The agent last open here: opened again after a reload, with its conversation. */
+const LAST = "holospace-home-agent";
+/** The transcript chain a project's conversation is kept in. */
+const transcriptOf = (id) => `home-${String(id).slice(0, 40)}`;
+
 /** A project of the person's, begun here (id given: one begun before) and, when new, started with prism-code's init. */
 async function projectFor(id, firstWords) {
   const h = await library();
@@ -148,11 +253,20 @@ async function projectFor(id, firstWords) {
   }
   // The agent's verbs run in a project holospace of its own, never in the person's workspace (agent-host.mjs execFor).
   // Each branch has one of its own (Q's and each helper's), so one branch's files never reach another's verbs.
+  const desk = deskOf(h);
   const execFor = async (branch) => {
     const own = labelOf(enc.encode(`holospace/agent-project/1 ${space.id}${branch.repository === "agent/ide" ? "" : ` ${branch.repository}`}`)).slice("blake3:".length);
     const project = await h.project({ files: { "prism.project": enc.encode(`id = "${own}"\n`) } });
+    // Where Q's own builds are written: the App tab shows the newest build that verifies (mountApp).
+    if (branch.repository === "agent/ide") desk.built = project.workspace;
     return prismExec({ project, shell: project.shell({ toolchain: state.toolchain }), branch });
   };
+  // A named agent (agent-roster.mjs) is this project's own module: its name is who answers, and its class only narrows Q's.
+  const entry = remembered().find((p) => p.id === id);
+  const named = entry?.agent ? await space.workspace.readFile(pathOf(entry.name)).then((bytes) => readAgent(new TextDecoder().decode(bytes)), () => null) : null;
+  // Read from the project each time it is asked: a change of the agent's details counts from its next request.
+  const box = { agent: named };
+  const settingsNow = async () => { const s = await settingsFor(h, space.id); const a = box.agent; return s && a ? { ...s, allowed: classWithin(a, s.allowed ?? "write"), agentName: a.name, agentRole: a.role } : s; };
   // LexLean on the person's own files as they stand (agent-lexlean.mjs), as the editor has it: for the File tab of
   // the right panel, and for Tab's check where an editor is attached. The project is the folder that holds a model.
   const projectOf = async (path) => {
@@ -162,14 +276,20 @@ async function projectFor(id, firstWords) {
   };
   const check = editorCheck({ lexlean: (o) => state.toolchain.lexlean({ workspace: space.workspace, ...o }), explain: (codes) => state.toolchain.explain(codes), projectOf });
   const setTrust = trustSetter(h, space);
-  const { ai: agent, live } = await pageAgent({ kernels: h.kernels, store: h.store, workspace: space.workspace, vault: state.vault, settings: () => settingsFor(h, space.id), execFor, check,
+  const { ai: agent, live } = await pageAgent({ kernels: h.kernels, store: h.store, workspace: space.workspace, vault: state.vault, settings: settingsNow, execFor, check,
+    // Each project's conversation is a chain of its own, so it is found again after a reload (agent-session.mjs restore).
+    transcript: transcriptOf(id),
+    // The day's budget is the person's, stored once for every project (the budget word, HK-98).
+    budget: budgetOf(h),
+    // The app's View and who holds the input (the hold word, HK-97): each step is also told to the panel, which follows it.
+    wrap: (tools, settings) => withHold(withDriveTools(tools, { view: () => desk.view(), mode: () => settings?.runMode ?? "ask", allowlist: () => settings?.allowlist ?? [] }), desk.hold, { onStep: (step) => desk.step(id, step) }),
     plugins: await pluginsOf(h), catalogue: catalogueOf(), skills: () => skillsOf(h), onHelpers: (helpers) => { if (state.open?.id === id) post({ type: "helpers", helpers }); } });
   const ai = Object.freeze({ ...agent, setTrust });
   // A project open is where a check is about to be asked: what the first one needs (LexLean compiled, Lean's kernel
   // and its library opened) is made ready now, out of sight, as space.mjs does once the editor is drawn. Without it
   // the first check of a visit paid for all of it: 4.3 s in Chromium, 16.8 s in Firefox (docs/SELF-EDIT-STRESS.md).
   setTimeout(() => { Promise.resolve().then(() => state.toolchain.warm?.()).catch(() => {}); }, 0);
-  return { id, name, space, ai, live };
+  return { id, name, space, ai, live, desk, library: openLibrary({ store: h.store, key: id }), get agent() { return box.agent; }, set agent(a) { box.agent = a; } };
 }
 
 // ---- Hologram itself, as a project -----------------------------------------------------------------------------------
@@ -310,7 +430,9 @@ function shown() {
   start.replaceChildren(new Option("Start from scratch", ""), ...list.map((p) => new Option(p.name, p.id)));
   start.value = project?.id ?? "";
   $("start-name").textContent = project ? (list.find((p) => p.id === project.id)?.name ?? "This project") : "Start from scratch";
-  $("projects").replaceChildren(...list.flatMap((p) => {
+  // The person's named agents have their own list above (agents-roster.mjs); a project here is one that is not an agent's.
+  agentsList.draw();
+  $("projects").replaceChildren(...list.filter((p) => !p.agent).flatMap((p) => {
     const row = Object.assign(document.createElement("button"), { type: "button", className: "row" });
     row.dataset.project = p.id;
     // A dot while the agent is working in that project.
@@ -337,10 +459,32 @@ async function choose(id, { visit = true } = {}) {
   state.open = null;
   if (id !== "") {
     say("Opening the project…");
-    try { state.open = await projectFor(id, ""); say(""); offerModels().catch(() => {}); } catch (error) { say(`Not opened: ${error?.message ?? error}`); }
+    state.choosing = projectFor(id, "");
+    try { state.open = await state.choosing; say(""); offerModels().catch(() => {}); } catch (error) { say(`Not opened: ${error?.message ?? error}`); } finally { state.choosing = null; }
   } else say("");
-  post({ type: "new" });
+  // A reopened agent's conversation may already be on screen (state.early): it is not cleared for a new chat.
+  if (state.early !== id) post({ type: "new" });
   shown();
+  // The agent last open is the one a reload comes back to; "New chat" is Q's, and comes back to nothing.
+  try { if (id !== "" && remembered().find((p) => p.id === id)?.agent) localStorage.setItem(LAST, id); else localStorage.removeItem(LAST); } catch { /* not remembered */ }
+  await restoreChats();
+}
+/**
+ * The open project's conversation, read back from its stored transcript chain (agent-session.mjs restore) and shown
+ * in the panel as it was. Nothing is asked of a model, and nothing is sent anywhere.
+ */
+async function restoreChats() {
+  const project = state.open;
+  if (!project?.ai.restore || !state.ready) return;
+  const t0 = performance.now();
+  const chats = await project.ai.restore().catch(() => []);
+  if (state.open !== project) return;
+  // Shown already, read straight from the store while the project opened: the session now holds the same chats, so a
+  // follow-up is sent with them, and nothing is drawn again.
+  if (state.early === project.id) { state.early = null; return; }
+  state.early = null;
+  state.restoring = { t0, chats: chats.length };
+  post({ type: "restore", chats: chats.filter((c) => c.chat), note: DESK["restore.note"], stopped: DESK["restore.stopped"], replace: true });
 }
 
 // A question handed over in the address (#ask=…): the desktop's Q sends what it cannot do itself here. It is put to
@@ -381,7 +525,8 @@ function place(m) {
 // Cursor's model picker: Auto, then every model granted in the AI settings, offered when the panel is ready and again
 // when the settings close (a model granted a moment ago is there). The one picked goes with each request; the session
 // calls it with its own key, or refuses a name it has no grant for.
-const picked = (m) => (typeof m.model === "string" && m.model !== "Auto" ? { model: m.model } : {});
+// A named agent with a model of its own (B11) uses it when the picker says Auto; a model picked for one request wins.
+const picked = (m) => (typeof m.model === "string" && m.model !== "Auto" ? { model: m.model } : state.open?.agent?.model ? { model: state.open.agent.model } : {});
 async function offerModels() {
   // In a project, the models its own session may call (what the menu offers is what a request reaches); before one is
   // open, the person's own grants.
@@ -395,13 +540,37 @@ async function fromPanel(m) {
   try {
     if (m.type === "ready") {
       state.ready = true;
+      state.timings.ready ??= performance.now();
       shown();
       askFromAddress();
       await offerModels();
+      // After a reload, the agent that was open is opened again, with its conversation.
+      const last = (() => { try { return localStorage.getItem(LAST); } catch { return null; } })();
+      if (last && !state.open && !location.hash && remembered().some((p) => p.id === last && p.agent)) {
+        state.reopened = true;
+        // The conversation is read from the store as soon as the store is open, and shown while the project itself is
+        // still being opened (its files mirrored, its branch opened): reading it needs no session (conversationsOf).
+        state.early = last;
+        $("start").value = last;
+        $("title").textContent = remembered().find((p) => p.id === last)?.name ?? "";
+        library().then(async (h) => {
+          const t0 = performance.now();
+          const chats = await conversationsOf(h.store, transcriptOf(last)).catch(() => []);
+          if (state.early !== last || state.open) return;
+          state.restoring = { t0, chats: chats.length };
+          post({ type: "restore", chats: chats.filter((c) => c.chat), note: DESK["restore.note"], stopped: DESK["restore.stopped"], replace: true });
+        }).catch(() => {});
+        await choose(last);
+      }
+    } else if (m.type === "restored") {
+      // The panel has drawn the conversation it was given: how long that took, and since the page began when it was the reload's own.
+      if (state.restoring) { state.timings.restore = performance.now() - state.restoring.t0; if (state.reopened) { state.timings.restoredSinceLoad ??= performance.now(); } state.restoring = null; }
     } else if (m.type === "send") {
       state.sent += 1;
       // The person's first message begins the project: from scratch, a new Prism app by init; else the one chosen.
       // (A project begun by the first message is where this visit now is, for back and forward.)
+      // A project being opened (a reopened agent) is waited for: what is typed into its conversation is its own.
+      if (!state.open && state.choosing) await state.choosing.catch(() => {});
       if (!state.open) { state.open = await projectFor($("start").value, m.text); state.visited[state.at] = state.open.id; shown(); offerModels().catch(() => {}); }
       const project = state.open;
       say("");
@@ -412,9 +581,10 @@ async function fromPanel(m) {
       const mine = list.find((p) => p.id === project.id);
       if (mine) { mine.chats = [{ title: String(m.text).slice(0, 80), at: Date.now() }, ...(mine.chats ?? [])].slice(0, 20); remember(list); shown(); }
       state.working.add(project.id); shown();
+      state.streaming = m.id;
       const result = await (m.mode === "ask"
         ? door("ai.chat", { question: m.text, files, context: mentions, stream: m.id, voice: m.voice === true, ...(m.steer === "queue" || m.steer === "now" ? { steer: m.steer } : {}), ...(typeof m.chat === "string" ? { chat: m.chat } : {}), ...(Array.isArray(m.use) ? { use: m.use } : {}), ...picked(m) })
-        : door("ai.run", { goal: m.text, files, context: mentions, mode: m.mode, stream: m.id, voice: m.voice === true, ...(m.steer === "queue" || m.steer === "now" ? { steer: m.steer } : {}), ...(typeof m.chat === "string" ? { chat: m.chat } : {}), ...(Array.isArray(m.use) ? { use: m.use } : {}), ...picked(m) })).finally(() => { state.working.delete(project.id); shown(); });
+        : door("ai.run", { goal: m.text, files, context: mentions, mode: m.mode, stream: m.id, voice: m.voice === true, ...(m.steer === "queue" || m.steer === "now" ? { steer: m.steer } : {}), ...(typeof m.chat === "string" ? { chat: m.chat } : {}), ...(Array.isArray(m.use) ? { use: m.use } : {}), ...picked(m) })).finally(() => { state.working.delete(project.id); if (state.streaming === m.id) state.streaming = null; shown(); });
       // A message sent now was handed to the run under way: it has no answer of its own.
       if (result?.steered === true) { post({ type: "steered", id: m.id }); return; }
       post({ type: "answer", id: m.id, result, checkpoint: point?.n ?? null });
@@ -448,6 +618,11 @@ async function fromPanel(m) {
           else await project.space.workspace.writeFile(f.path, typeof bytes === "string" ? enc.encode(bytes) : bytes);
         }
         await door("ai.promote", { accept: true }).catch(() => null);
+        // What was kept is listed in the project's Library (agent-library.mjs), and what was removed leaves it.
+        const gone = (f) => { try { project.live.fs.readFile(`/workspace/${f.path}`); return false; } catch { return true; } };
+        await project.library.keep(files.filter((f) => !gone(f)).map((f) => f.path)).catch(() => null);
+        await project.library.drop(files.filter(gone).map((f) => f.path)).catch(() => null);
+        state.keptNow = files.map((f) => f.path);
         state.undo = before;
         post({ type: "kept", undo: Boolean(state.undo) });
         followSelf("fresh").catch(() => {});
@@ -457,6 +632,8 @@ async function fromPanel(m) {
       // The person's Undo after Keep all: the live tree, and their stored project, back to the snapshot taken before.
       const undo = state.undo; state.undo = null;
       if (undo) await door("ai.undoPromote", { undo, accept: true }).catch(() => null);
+      if (undo && state.open && state.keptNow) await state.open.library.drop(state.keptNow).catch(() => null);
+      state.keptNow = null;
       post({ type: "kept", undo: false });
       followSelf("fresh").catch(() => {});
       await review();
@@ -499,9 +676,31 @@ const panel = aside({
   surface: (path) => surfaceOf(path),
   ideLink: () => $("ide").href,
   walk: (workspace) => walk(workspace, { path: "", limit: 2000 }),
+  desk: DESK,
+  hold: holdNow,
+  library: () => libraryNow(),
+  agentFile: (path) => branchFile(path),
+  appView: { mount: (frame) => mountApp(frame) },
   onChange: () => { $("aside-toggle").setAttribute("aria-pressed", String(panel.isOpen())); $("aside-toggle").setAttribute("aria-label", panel.isOpen() ? "Hide the panel" : "Show the panel"); },
 });
 $("aside-toggle").addEventListener("click", () => panel.toggle());
+// The agents (agents-roster.mjs): Q first, then the person's named agents. Each act is the roster word's to decide.
+const agentsList = agentsSide({
+  list: $("agents"), card: $("agent-card"),
+  kernels: () => state.h.kernels,
+  remembered, remember,
+  open: () => state.open,
+  choose: (id) => choose(id),
+  // A new agent begins as a project does, by init, under its own name; it is listed as an agent, not as a project.
+  begin: async (name) => { await library(); const made = await projectFor("", name); remember(remembered().map((p) => (p.id === made.id ? { ...p, name, agent: { pinned: false } } : p))); return made; },
+  project: async (id) => (state.open?.id === id ? state.open : projectFor(id, "")),
+  q: async () => { const s = await settingsFor(await library(), HOME).catch(() => null); return { allowed: s?.allowed ?? "write", hosts: s?.web?.hosts ?? [], models: (s?.models ?? []).map((m) => m.model) }; },
+  forget: (id) => forgetProject(id),
+  menu: (button, groups) => openPick(button, { groups }),
+  working: (id) => state.working.has(id),
+  say,
+  changed: () => shown(),
+});
 
 // The sidebar's icons: hide it, search, and back and forward between the chats visited.
 const sideHidden = (on) => { document.body.classList.toggle("side-hidden", on); $("side-show").hidden = !on; };
@@ -590,7 +789,9 @@ $("start-pick").addEventListener("click", () => openPick($("start-pick"), {
     { title: "Recents", options: [{ name: "Start from scratch", icon: PLUS, chosen: !state.open, pick: () => choose("") },
       // Hologram's own model, read from its repository once; listed with the projects after that.
       ...(remembered().some((p) => p.id === SELF_ID) ? [] : [{ name: "Hologram itself", icon: FOLDER, chosen: false, pick: () => openSelf() }])] },
-    { title: "Projects", options: remembered().map((p) => ({ name: p.name, icon: FOLDER, age: ageOf(p.at), chosen: state.open?.id === p.id, pick: () => choose(p.id) })) },
+    // A narrow window has no sidebar: the agents are chosen, and one is made, from here too.
+    { title: DESK["agents.title"], options: agentsList.options() },
+    { title: "Projects", options: remembered().filter((p) => !p.agent).map((p) => ({ name: p.name, icon: FOLDER, age: ageOf(p.at), chosen: state.open?.id === p.id, pick: () => choose(p.id) })) },
   ],
 }));
 $("run-pick").addEventListener("click", () => openPick($("run-pick"), { groups: () => [{ title: "Run on", options: [{ name: "This tab", icon: LAPTOP, chosen: true, pick: () => {} }] }] }));

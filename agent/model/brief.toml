@@ -49,3 +49,27 @@ defect = "A pulled base's edits are applied to this holospace's graph"
 file = "app/src/HolospaceCurate.lex.tex"
 find = "(if (curateRule1 request) then (curateAnswerRefuse)"
 replace = "(if (curateRule1 request) then (curateAnswerApply)"
+
+# The agent roster and its desk (docs/Q-BOT-PHASE1.md). hold and budget are written by hand, so their `find` text is
+# the model's own line and changes only when a person changes it.
+
+[[defect]]
+guarantee = "HK-96"
+defect = "An agent is given more than Q holds"
+file = "app/src/HolospaceRoster.lex.tex"
+find = "(if (rosterRule1 request) then (rosterAnswerWider)"
+replace = "(if (rosterRule1 request) then (rosterAnswerAllow)"
+
+[[defect]]
+guarantee = "HK-97"
+defect = "An agent's input is accepted while the person holds the input"
+file = "app/src/HolospaceHold.lex.tex"
+find = "((not (holder =? (holdHolderPerson))) && (not (event =? (holdEventHandback))))"
+replace = "(not (event =? (holdEventHandback)))"
+
+[[defect]]
+guarantee = "HK-98"
+defect = "A helper is started when every slot is busy"
+file = "app/src/HolospaceBudget.lex.tex"
+find = "((event =? (budgetEventStart)) && (running <? cap))"
+replace = "((event =? (budgetEventStart)) && (running <=? cap))"

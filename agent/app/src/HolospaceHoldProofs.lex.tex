@@ -1,0 +1,196 @@
+\begin{lexlean}{HolospaceHoldProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{HolospaceHold}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: holdBreaksInitial,
+  parameters: [],
+  result: Bool,
+  body: (not (((HolospaceHold::holdInitialLeaked) =? 0) && ((HolospaceHold::holdInitialHolder) =? (HolospaceHold::holdHolderAgent))))
+}
+
+theorem{
+  name: holdInitialHolds,
+  parameters: [],
+  statement: ((holdBreaksInitial) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceHold::holdHolderAgent,
+      HolospaceHold::holdInitialHolder,
+      HolospaceHold::holdInitialLeaked,
+      holdBreaksInitial
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdBreaksInputKeeps,
+  parameters: [holder : Nat, leaked : Nat, principal : Nat],
+  result: Bool,
+  body: ((((holder <? 2) && (principal <? 2)) && (leaked =? 0)) && (not ((HolospaceHold::holdLeaked holder leaked (HolospaceHold::holdEventInput) principal) =? 0)))
+}
+
+theorem{
+  name: holdInputKeepsHolds,
+  parameters: [holder : Nat, leaked : Nat, principal : Nat],
+  statement: ((holdBreaksInputKeeps holder leaked principal) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceHold::holdAccepts,
+      HolospaceHold::holdEventHandback,
+      HolospaceHold::holdEventInput,
+      HolospaceHold::holdHolderPerson,
+      HolospaceHold::holdLeaked,
+      HolospaceHold::holdPrincipalAgent,
+      HolospaceHold::holdPrincipalPerson,
+      holdBreaksInputKeeps
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdBreaksTakeKeeps,
+  parameters: [holder : Nat, leaked : Nat, principal : Nat],
+  result: Bool,
+  body: ((((holder <? 2) && (principal <? 2)) && (leaked =? 0)) && (not ((HolospaceHold::holdLeaked holder leaked (HolospaceHold::holdEventTake) principal) =? 0)))
+}
+
+theorem{
+  name: holdTakeKeepsHolds,
+  parameters: [holder : Nat, leaked : Nat, principal : Nat],
+  statement: ((holdBreaksTakeKeeps holder leaked principal) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceHold::holdAccepts,
+      HolospaceHold::holdEventHandback,
+      HolospaceHold::holdEventInput,
+      HolospaceHold::holdEventTake,
+      HolospaceHold::holdHolderPerson,
+      HolospaceHold::holdLeaked,
+      HolospaceHold::holdPrincipalAgent,
+      HolospaceHold::holdPrincipalPerson,
+      holdBreaksTakeKeeps
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdBreaksHandbackKeeps,
+  parameters: [holder : Nat, leaked : Nat, principal : Nat],
+  result: Bool,
+  body: ((((holder <? 2) && (principal <? 2)) && (leaked =? 0)) && (not ((HolospaceHold::holdLeaked holder leaked (HolospaceHold::holdEventHandback) principal) =? 0)))
+}
+
+theorem{
+  name: holdHandbackKeepsHolds,
+  parameters: [holder : Nat, leaked : Nat, principal : Nat],
+  statement: ((holdBreaksHandbackKeeps holder leaked principal) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceHold::holdAccepts,
+      HolospaceHold::holdEventHandback,
+      HolospaceHold::holdEventInput,
+      HolospaceHold::holdHolderPerson,
+      HolospaceHold::holdLeaked,
+      HolospaceHold::holdPrincipalAgent,
+      HolospaceHold::holdPrincipalPerson,
+      holdBreaksHandbackKeeps
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdBreaksPersonWins,
+  parameters: [holder : Nat, event : Nat],
+  result: Bool,
+  body: ((((holder <? 2) && (event <? 3)) && (not (event =? (HolospaceHold::holdEventHandback)))) && (not (((HolospaceHold::holdAccepts holder event (HolospaceHold::holdPrincipalPerson)) && ((HolospaceHold::holdNext holder event (HolospaceHold::holdPrincipalPerson)) =? (HolospaceHold::holdHolderPerson))) && ((HolospaceHold::holdJudge holder event (HolospaceHold::holdPrincipalPerson)) =? (HolospaceHold::holdAnswerPerson)))))
+}
+
+theorem{
+  name: holdPersonWinsHolds,
+  parameters: [holder : Nat, event : Nat],
+  statement: ((holdBreaksPersonWins holder event) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceHold::holdAccepts,
+      HolospaceHold::holdAnswerAgent,
+      HolospaceHold::holdAnswerHeld,
+      HolospaceHold::holdAnswerOwner,
+      HolospaceHold::holdAnswerPerson,
+      HolospaceHold::holdEventHandback,
+      HolospaceHold::holdHolderAgent,
+      HolospaceHold::holdHolderPerson,
+      HolospaceHold::holdJudge,
+      HolospaceHold::holdNext,
+      HolospaceHold::holdPrincipalPerson,
+      holdBreaksPersonWins
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdBreaksAgentNeverTakes,
+  parameters: [event : Nat],
+  result: Bool,
+  body: ((event <? 3) && (not (((HolospaceHold::holdNext (HolospaceHold::holdHolderPerson) event (HolospaceHold::holdPrincipalAgent)) =? (HolospaceHold::holdHolderPerson)) && ((HolospaceHold::holdJudge (HolospaceHold::holdHolderPerson) event (HolospaceHold::holdPrincipalAgent)) =? (HolospaceHold::holdAnswerHeld)))))
+}
+
+theorem{
+  name: holdAgentNeverTakesHolds,
+  parameters: [event : Nat],
+  statement: ((holdBreaksAgentNeverTakes event) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceHold::holdAccepts,
+      HolospaceHold::holdAnswerAgent,
+      HolospaceHold::holdAnswerHeld,
+      HolospaceHold::holdAnswerOwner,
+      HolospaceHold::holdAnswerPerson,
+      HolospaceHold::holdEventHandback,
+      HolospaceHold::holdHolderAgent,
+      HolospaceHold::holdHolderPerson,
+      HolospaceHold::holdJudge,
+      HolospaceHold::holdNext,
+      HolospaceHold::holdPrincipalAgent,
+      HolospaceHold::holdPrincipalPerson,
+      holdBreaksAgentNeverTakes
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdBreaksHandbackIsThePersons,
+  parameters: [holder : Nat],
+  result: Bool,
+  body: ((holder <? 2) && (not ((((HolospaceHold::holdNext holder (HolospaceHold::holdEventHandback) (HolospaceHold::holdPrincipalPerson)) =? (HolospaceHold::holdHolderAgent)) && ((HolospaceHold::holdNext holder (HolospaceHold::holdEventHandback) (HolospaceHold::holdPrincipalAgent)) =? holder)) && (not (HolospaceHold::holdAccepts holder (HolospaceHold::holdEventHandback) (HolospaceHold::holdPrincipalAgent))))))
+}
+
+theorem{
+  name: holdHandbackIsThePersonsHolds,
+  parameters: [holder : Nat],
+  statement: ((holdBreaksHandbackIsThePersons holder) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceHold::holdAccepts,
+      HolospaceHold::holdEventHandback,
+      HolospaceHold::holdHolderAgent,
+      HolospaceHold::holdHolderPerson,
+      HolospaceHold::holdNext,
+      HolospaceHold::holdPrincipalAgent,
+      HolospaceHold::holdPrincipalPerson,
+      holdBreaksHandbackIsThePersons
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

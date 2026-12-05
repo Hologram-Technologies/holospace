@@ -21,7 +21,7 @@ const narrower = (a, b) => RANK.indexOf(a) >= 0 && RANK.indexOf(a) <= RANK.index
  * names) or null; `sessionFor({ name, branch, model, allowed, scope })` makes a helper's agent session; `check(session,
  * paths)` runs the checks a merge needs on the helper's branch and gives true when they pass.
  */
-export function openHelpers({ kernels, store, branch, root = "/workspace", allowed = "write", granted = async () => [], prefer = null, sessionFor, check, roles = ROLES, onChange = () => {}, current = () => null }) {
+export function openHelpers({ kernels, store, branch, root = "/workspace", allowed = "write", granted = async () => [], prefer = null, sessionFor, check, roles = ROLES, onChange = () => {}, current = () => null, slots = null }) {
   const helpers = new Map();
   let n = 0;
   const view = (h) => ({ id: h.id, role: h.role.name, model: h.model, goal: h.goal, state: h.state, turns: h.out?.turns ?? h.turns, calls: h.out?.calls?.length ?? h.calls, changed: h.changed ?? [], answer: h.out?.answer ?? null, ms: h.ms ?? null, error: h.error ?? null });
@@ -48,6 +48,9 @@ export function openHelpers({ kernels, store, branch, root = "/workspace", allow
     const facts = { to: "tab", grant: within && name !== "ungranted" ? "subset" : "wider", expiry: "live", signature: "none", shape: "branch", proof: "unchecked" };
     const said = await ask(kernels, "delegate", { stage: "send", ...facts });
     if (said !== "send") refuse("agent.delegate", `the delegate word answered ${said}: a helper may not hold more than ${holder}, nor a model the person did not grant`, { answer: said });
+    // One more helper only while a slot is free: the budget word's answer (HK-98), with its own words when it refuses.
+    const room = slots ? await slots.start() : "start";
+    if (room !== "start") refuse("agent.budget", room, { answer: room });
     n += 1;
     const id = `${role.name}-${n}`;
     const own = await openBranch({ kernels, store, live: branch.vfs, session: `helper-${id}`, root });
@@ -60,7 +63,7 @@ export function openHelpers({ kernels, store, branch, root = "/workspace", allow
       h.changed = own.diff().map((d) => d.path);
       h.ms = Math.round(performance.now() - t0);
       changed();
-    })();
+    })().finally(() => slots?.finish());
     changed();
     return { id, role: role.name, model: h.model, class: cls, state: h.state, startMs: Math.round(performance.now() - t0) };
   }

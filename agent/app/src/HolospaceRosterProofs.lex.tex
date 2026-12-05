@@ -1,0 +1,1249 @@
+\begin{lexlean}{HolospaceRosterProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{HolospaceRoster}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: rosterBreaksInv001,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: (((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request reach) =? (HolospaceRoster::rosterReachWider))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv001Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv001 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv001
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv002,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: (((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request reach) =? (HolospaceRoster::rosterReachWider))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAsk)))
+}
+
+theorem{
+  name: rosterInv002Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv002 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv002
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv003,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionDelete))) && ((project request target) =? (HolospaceRoster::rosterTargetPrimary))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv003Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv003 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv003
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv004,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionRename))) && ((project request target) =? (HolospaceRoster::rosterTargetPrimary))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv004Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv004 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv004
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv005,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionGrant))) && ((project request target) =? (HolospaceRoster::rosterTargetPrimary))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv005Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv005 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv005
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv006,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionDelete))) && ((project request principal) =? (HolospaceRoster::rosterPrincipalAgent))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv006Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv006 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv006
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv007,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionGrant))) && ((project request principal) =? (HolospaceRoster::rosterPrincipalAgent))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv007Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv007 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv007
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv008,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionDelete))) && ((project request consent) =? (HolospaceRoster::rosterConsentNo))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv008Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv008 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv008
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv009,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionGrant))) && ((project request consent) =? (HolospaceRoster::rosterConsentNo))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv009Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv009 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv009
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv010,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionCreate))) && ((project request name) =? (HolospaceRoster::rosterNameTaken))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv010Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv010 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv010
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv011,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionRename))) && ((project request name) =? (HolospaceRoster::rosterNameTaken))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv011Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv011 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv011
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv012,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionCreate))) && ((project request name) =? (HolospaceRoster::rosterNameMalformed))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv012Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv012 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv012
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv013,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionRename))) && ((project request name) =? (HolospaceRoster::rosterNameMalformed))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv013Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv013 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv013
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv014,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionRename))) && ((project request target) =? (HolospaceRoster::rosterTargetNone))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv014Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv014 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv014
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv015,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionDelete))) && ((project request target) =? (HolospaceRoster::rosterTargetNone))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv015Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv015 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv015
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv016,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionGrant))) && ((project request target) =? (HolospaceRoster::rosterTargetNone))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv016Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv016 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv016
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv017,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionPin))) && ((project request target) =? (HolospaceRoster::rosterTargetNone))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv017Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv017 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv017
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv018,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: (((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionCreate))) && ((project request principal) =? (HolospaceRoster::rosterPrincipalAgent))) && ((project request consent) =? (HolospaceRoster::rosterConsentNo))) && ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow)))
+}
+
+theorem{
+  name: rosterInv018Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv018 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv018
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv019,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: ((((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionCreate))) && ((project request principal) =? (HolospaceRoster::rosterPrincipalPerson))) && ((project request name) =? (HolospaceRoster::rosterNameFree))) && ((project request reach) =? (HolospaceRoster::rosterReachWithin))) && (not ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow))))
+}
+
+theorem{
+  name: rosterInv019Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv019 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv019
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterBreaksInv020,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  result: Bool,
+  body: (((((((((((project request action) <? 5) && ((project request principal) <? 2)) && ((project request target) <? 3)) && ((project request name) <? 4)) && ((project request reach) <? 2)) && ((project request consent) <? 2)) && ((project request action) =? (HolospaceRoster::rosterActionPin))) && ((project request target) =? (HolospaceRoster::rosterTargetNamed))) && ((project request reach) =? (HolospaceRoster::rosterReachWithin))) && (not ((HolospaceRoster::rosterJudge request) =? (HolospaceRoster::rosterAnswerAllow))))
+}
+
+theorem{
+  name: rosterInv020Holds,
+  parameters: [request : HolospaceRoster::RosterRequest],
+  statement: ((rosterBreaksInv020 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceRoster::rosterActionCreate,
+      HolospaceRoster::rosterActionDelete,
+      HolospaceRoster::rosterActionGrant,
+      HolospaceRoster::rosterActionPin,
+      HolospaceRoster::rosterActionRename,
+      HolospaceRoster::rosterAnswerAllow,
+      HolospaceRoster::rosterAnswerAsk,
+      HolospaceRoster::rosterAnswerMalformed,
+      HolospaceRoster::rosterAnswerMissing,
+      HolospaceRoster::rosterAnswerOwner,
+      HolospaceRoster::rosterAnswerPrimary,
+      HolospaceRoster::rosterAnswerTaken,
+      HolospaceRoster::rosterAnswerWider,
+      HolospaceRoster::rosterConsentNo,
+      HolospaceRoster::rosterConsentYes,
+      HolospaceRoster::rosterJudge,
+      HolospaceRoster::rosterNameFree,
+      HolospaceRoster::rosterNameMalformed,
+      HolospaceRoster::rosterNameSame,
+      HolospaceRoster::rosterNameTaken,
+      HolospaceRoster::rosterPrincipalAgent,
+      HolospaceRoster::rosterPrincipalPerson,
+      HolospaceRoster::rosterReachWider,
+      HolospaceRoster::rosterReachWithin,
+      HolospaceRoster::rosterRule1,
+      HolospaceRoster::rosterRule10,
+      HolospaceRoster::rosterRule11,
+      HolospaceRoster::rosterRule12,
+      HolospaceRoster::rosterRule13,
+      HolospaceRoster::rosterRule14,
+      HolospaceRoster::rosterRule15,
+      HolospaceRoster::rosterRule16,
+      HolospaceRoster::rosterRule2,
+      HolospaceRoster::rosterRule3,
+      HolospaceRoster::rosterRule4,
+      HolospaceRoster::rosterRule5,
+      HolospaceRoster::rosterRule6,
+      HolospaceRoster::rosterRule7,
+      HolospaceRoster::rosterRule8,
+      HolospaceRoster::rosterRule9,
+      HolospaceRoster::rosterTargetNamed,
+      HolospaceRoster::rosterTargetNone,
+      HolospaceRoster::rosterTargetPrimary,
+      rosterBreaksInv020
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+\end{semanticmodule}
+\end{lexlean}

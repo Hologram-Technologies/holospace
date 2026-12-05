@@ -45,3 +45,10 @@ level = "build"
 suite = "app"
 statement = "Every role Q may start a helper in reads or writes the workspace, and none reaches the network"
 theorems = ["HelperRoles.no_helper_reaches_the_network"]
+
+[[id]]
+id = "UI-02"
+level = "build"
+suite = "app"
+statement = "The words of Q's desk hold recovery text for each of the eleven refusals the roster, hold and budget words give"
+theorems = ["AgentDesk.every_refusal_has_its_words"]

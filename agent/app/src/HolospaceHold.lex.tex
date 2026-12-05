@@ -1,0 +1,184 @@
+\begin{lexlean}{HolospaceHold}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.Bytes}
+\importmodule{Foundation.View.Text.V1.Model}
+\title{Text application model}
+\begin{semanticmodule}
+definition{name: holdHolderAgent, parameters: [], result: Nat, body: 0}
+
+definition{name: holdHolderPerson, parameters: [], result: Nat, body: 1}
+
+definition{name: holdEventInput, parameters: [], result: Nat, body: 0}
+
+definition{name: holdEventTake, parameters: [], result: Nat, body: 1}
+
+definition{name: holdEventHandback, parameters: [], result: Nat, body: 2}
+
+definition{name: holdPrincipalPerson, parameters: [], result: Nat, body: 0}
+
+definition{name: holdPrincipalAgent, parameters: [], result: Nat, body: 1}
+
+definition{name: holdAnswerAgent, parameters: [], result: Nat, body: 0}
+
+definition{name: holdAnswerPerson, parameters: [], result: Nat, body: 1}
+
+definition{name: holdAnswerHeld, parameters: [], result: Nat, body: 2}
+
+definition{name: holdAnswerOwner, parameters: [], result: Nat, body: 3}
+
+structure{
+  name: HoldRequest,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: holder, type: Nat},
+    {name: event, type: Nat},
+    {name: principal, type: Nat}
+  ]
+}
+
+definition{
+  name: holdByteAt,
+  parameters: [s : Bytes, i : Nat],
+  result: (Option Nat),
+  body: (match (prim index s i : (Option UInt8))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some b => (ctor Option.some [Nat] (prim to_nat b : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdParseHolder,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6167656e74 : Bool) then (ctor Option.some [Nat] (holdHolderAgent)) else (if (prim equal value 0x706572736f6e : Bool) then (ctor Option.some [Nat] (holdHolderPerson)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: holdParseEvent,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x696e707574 : Bool) then (ctor Option.some [Nat] (holdEventInput)) else (if (prim equal value 0x74616b65 : Bool) then (ctor Option.some [Nat] (holdEventTake)) else (if (prim equal value 0x68616e646261636b : Bool) then (ctor Option.some [Nat] (holdEventHandback)) else (ctor Option.none [Nat]))))
+}
+
+definition{
+  name: holdParsePrincipal,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x706572736f6e : Bool) then (ctor Option.some [Nat] (holdPrincipalPerson)) else (if (prim equal value 0x6167656e74 : Bool) then (ctor Option.some [Nat] (holdPrincipalAgent)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: holdSliceOf,
+  parameters: [s : Bytes, start : Nat, count : Nat],
+  result: Bytes,
+  body: (match (prim slice s start count : (Option Bytes))
+    | Option.none => 0x
+    | Option.some part => part)
+}
+
+definition{
+  name: holdFieldEnd,
+  parameters: [s : Bytes, i : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => i
+    | Nat.succ rest => (match (holdByteAt s i)
+      | Option.none => i
+      | Option.some d => (if (d =? 32) then i else (holdFieldEnd s (i + 1) rest)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: holdDecodeField3,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat],
+  result: (Option HoldRequest),
+  body: (let e : Nat := (holdFieldEnd s start (Foundation.Bytes::byteLength s)); (match (holdParsePrincipal (holdSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [HoldRequest])
+    | Option.some v3 => (if (e =? (Foundation.Bytes::byteLength s)) then (ctor Option.some [HoldRequest] (record HoldRequest {holder := v1, event := v2, principal := v3})) else (ctor Option.none [HoldRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdDecodeField2,
+  parameters: [s : Bytes, start : Nat, v1 : Nat],
+  result: (Option HoldRequest),
+  body: (let e : Nat := (holdFieldEnd s start (Foundation.Bytes::byteLength s)); (match (holdParseEvent (holdSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [HoldRequest])
+    | Option.some v2 => (if (e <? (Foundation.Bytes::byteLength s)) then (holdDecodeField3 s (e + 1) v1 v2) else (ctor Option.none [HoldRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdDecodeField1,
+  parameters: [s : Bytes, start : Nat],
+  result: (Option HoldRequest),
+  body: (let e : Nat := (holdFieldEnd s start (Foundation.Bytes::byteLength s)); (match (holdParseHolder (holdSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [HoldRequest])
+    | Option.some v1 => (if (e <? (Foundation.Bytes::byteLength s)) then (holdDecodeField2 s (e + 1) v1) else (ctor Option.none [HoldRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holdInitialHolder,
+  parameters: [],
+  result: Nat,
+  body: (holdHolderAgent)
+}
+
+definition{
+  name: holdInitialLeaked,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: holdAccepts,
+  parameters: [holder : Nat, event : Nat, principal : Nat],
+  result: Bool,
+  body: ((principal =? (holdPrincipalPerson)) || ((not (holder =? (holdHolderPerson))) && (not (event =? (holdEventHandback)))))
+}
+
+definition{
+  name: holdNext,
+  parameters: [holder : Nat, event : Nat, principal : Nat],
+  result: Nat,
+  body: (if (principal =? (holdPrincipalPerson)) then (if (event =? (holdEventHandback)) then (holdHolderAgent) else (holdHolderPerson)) else holder)
+}
+
+definition{
+  name: holdLeaked,
+  parameters: [holder : Nat, leaked : Nat, event : Nat, principal : Nat],
+  result: Nat,
+  body: (if ((((holder =? (holdHolderPerson)) && (principal =? (holdPrincipalAgent))) && (event =? (holdEventInput))) && (holdAccepts holder event principal)) then (leaked + 1) else leaked)
+}
+
+definition{
+  name: holdJudge,
+  parameters: [holder : Nat, event : Nat, principal : Nat],
+  result: Nat,
+  body: (if (holdAccepts holder event principal) then (if ((holdNext holder event principal) =? (holdHolderPerson)) then (holdAnswerPerson) else (holdAnswerAgent)) else (if (holder =? (holdHolderPerson)) then (holdAnswerHeld) else (holdAnswerOwner)))
+}
+
+definition{
+  name: holdEncodeAnswer,
+  parameters: [code : Nat],
+  result: Bytes,
+  body: (if (code =? (holdAnswerAgent)) then 0x6167656e74 else (if (code =? (holdAnswerPerson)) then 0x706572736f6e else (if (code =? (holdAnswerHeld)) then 0x68656c643a2074686520706572736f6e20686f6c64732074686520696e7075743b207761697420666f72207468652068616e64206261636b else (if (code =? (holdAnswerOwner)) then 0x726566757365643a206f6e6c792074686520706572736f6e2068616e64732074686520696e707574206261636b else 0x696e76616c6964))))
+}
+
+definition{
+  name: holdDispatch,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (112 <? (Foundation.Bytes::byteLength value)) then 0x696e76616c6964 else (match (holdDecodeField1 value 0)
+    | Option.none => 0x696e76616c6964
+    | Option.some request => (holdEncodeAnswer (holdJudge (project request holder) (project request event) (project request principal))))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

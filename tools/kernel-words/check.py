@@ -8,7 +8,7 @@ kernel = sys.argv[sys.argv.index("--kernel") + 1] if "--kernel" in sys.argv else
 src = here.parent.parent / kernel / "app" / "src"
 specs = here.parent.parent / "shell" / "test" / "specs"
 WORDS = {"runtime": ["blocking", "builtin", "resolve", "tree", "install", "substitute"],
-         "voice": ["voice", "turn", "relay", "place", "hear", "speak", "end", "manner"], "agent": ["egress", "secret", "model", "context", "tool", "bridge", "apply", "memo", "toolchain", "hunk", "ghost", "instruct", "exec", "taint"]}[kernel]
+         "voice": ["voice", "turn", "relay", "place", "hear", "speak", "end", "manner"], "agent": ["egress", "secret", "model", "context", "tool", "bridge", "apply", "memo", "toolchain", "hunk", "ghost", "instruct", "exec", "taint", "roster"]}[kernel]
 bad = 0
 for word in WORDS:
     k = K(json.loads((specs / f"{word}.json").read_text(encoding="utf-8")))

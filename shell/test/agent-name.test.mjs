@@ -43,5 +43,9 @@ test("no sentence a person reads in the panel or the extension still says \"the 
 
 test("a model is told who it is by the same name", async () => {
   const session = await read("agent-session.mjs");
-  assert.equal(session.split("`You are ${AGENT_NAME}, Hologram's own agent. `").length - 1, 2, "Ask and the agent's run");
+  // One sentence says who answers (WHO), and both prompts begin with it: Ask and the agent's run. A named agent's own
+  // sentence names Q too, as the agent it works under.
+  assert.equal(session.split("`You are ${AGENT_NAME}, Hologram's own agent. `").length - 1, 1, "said once");
+  assert.equal(session.split("(await WHO())").length - 1, 2, "Ask and the agent's run");
+  assert.match(session, /you work under \$\{AGENT_NAME\}, Hologram's own agent/);
 });

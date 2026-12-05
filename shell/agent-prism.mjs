@@ -40,18 +40,37 @@ const same = (held, bytes) => Boolean(held && bytes) && (held.bytes ? sameBytes(
  * and what it wrote is the agent's write: one the source word refuses is taken back out of the project, and the
  * refusal is the line's answer.
  */
+const derived = (path) => path.split("/").includes(".prism");
+
 export function prismExec({ project, shell, branch, root = "/workspace" }) {
   return async function exec(line, { verb = false } = {}) {
     const mine = filesOf(branch.vfs, root);
     const theirs = await workspaceFiles(project.workspace);
     const changed = [...mine].filter(([path, bytes]) => !same(theirs.get(path), bytes));
     if (changed.length) await project.workspace.writeFiles(changed);
+    // Before a line of the agent's own, the bytes of what is derived (under .prism/), to compare and to put back.
+    const derivedBefore = new Map();
+    if (!verb) for (const [path, held] of theirs) if (derived(path)) derivedBefore.set(path, held.bytes ?? await project.workspace.readFile(path));
     const out = [], err = [];
     const result = await shell.run(line, { out: (b) => out.push(dec.decode(b)), err: (b) => err.push(dec.decode(b)) });
     const after = await workspaceFiles(project.workspace);
     // A project's prism.toml first, so the rest of what init made is classed inside that project (HK-71).
     const order = [...after].sort(([a], [b]) => (b === "prism.toml" || b.endsWith("/prism.toml")) - (a === "prism.toml" || a.endsWith("/prism.toml")));
     let refused = null;
+    // What is derived from the model (under .prism/) stays in the project, and only a verb of the toolchain changes it
+    // there. A line of the agent's own that changed, planted or removed such a file wrote it as the agent: the source
+    // word is asked as for any write of the agent's (it refuses, INV-001), and the file is put back as it was.
+    if (!verb) {
+      for (const path of new Set([...derivedBefore.keys(), ...after.keys()].filter(derived))) {
+        const was = derivedBefore.get(path) ?? null, held = after.get(path) ?? null;
+        if (was && held ? same(held, was) : !was && !held) continue;
+        try { if (held) await branch.write(path, held.bytes ?? await project.workspace.readFile(path)); else await branch.remove(path); } catch (error) {
+          if (error?.code !== "agent.source") throw error;
+          if (was) await project.workspace.writeFile(path, was); else await project.workspace.delete(path);
+          refused ??= error;
+        }
+      }
+    }
     for (const [path, held] of order) {
       if (path.split("/").some((p) => p === ".prism" || p === ".lexlean" || p === ".lake")) continue; // build output stays in the project
       if (same(held, mine.get(path))) continue;

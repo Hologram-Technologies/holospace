@@ -1,0 +1,345 @@
+\begin{lexlean}{HolospaceRoster}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.Bytes}
+\importmodule{Foundation.View.Text.V1.Model}
+\title{Text application model}
+\begin{semanticmodule}
+definition{name: rosterActionCreate, parameters: [], result: Nat, body: 0}
+
+definition{name: rosterActionRename, parameters: [], result: Nat, body: 1}
+
+definition{name: rosterActionPin, parameters: [], result: Nat, body: 2}
+
+definition{name: rosterActionDelete, parameters: [], result: Nat, body: 3}
+
+definition{name: rosterActionGrant, parameters: [], result: Nat, body: 4}
+
+definition{name: rosterPrincipalPerson, parameters: [], result: Nat, body: 0}
+
+definition{name: rosterPrincipalAgent, parameters: [], result: Nat, body: 1}
+
+definition{name: rosterTargetNamed, parameters: [], result: Nat, body: 0}
+
+definition{name: rosterTargetPrimary, parameters: [], result: Nat, body: 1}
+
+definition{name: rosterTargetNone, parameters: [], result: Nat, body: 2}
+
+definition{name: rosterNameSame, parameters: [], result: Nat, body: 0}
+
+definition{name: rosterNameFree, parameters: [], result: Nat, body: 1}
+
+definition{name: rosterNameTaken, parameters: [], result: Nat, body: 2}
+
+definition{name: rosterNameMalformed, parameters: [], result: Nat, body: 3}
+
+definition{name: rosterReachWithin, parameters: [], result: Nat, body: 0}
+
+definition{name: rosterReachWider, parameters: [], result: Nat, body: 1}
+
+definition{name: rosterConsentYes, parameters: [], result: Nat, body: 0}
+
+definition{name: rosterConsentNo, parameters: [], result: Nat, body: 1}
+
+definition{name: rosterAnswerAllow, parameters: [], result: Nat, body: 0}
+
+definition{name: rosterAnswerAsk, parameters: [], result: Nat, body: 1}
+
+definition{name: rosterAnswerPrimary, parameters: [], result: Nat, body: 2}
+
+definition{name: rosterAnswerMissing, parameters: [], result: Nat, body: 3}
+
+definition{name: rosterAnswerTaken, parameters: [], result: Nat, body: 4}
+
+definition{name: rosterAnswerMalformed, parameters: [], result: Nat, body: 5}
+
+definition{name: rosterAnswerWider, parameters: [], result: Nat, body: 6}
+
+definition{name: rosterAnswerOwner, parameters: [], result: Nat, body: 7}
+
+structure{
+  name: RosterRequest,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: action, type: Nat},
+    {name: principal, type: Nat},
+    {name: target, type: Nat},
+    {name: name, type: Nat},
+    {name: reach, type: Nat},
+    {name: consent, type: Nat}
+  ]
+}
+
+definition{
+  name: rosterByteAt,
+  parameters: [s : Bytes, i : Nat],
+  result: (Option Nat),
+  body: (match (prim index s i : (Option UInt8))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some b => (ctor Option.some [Nat] (prim to_nat b : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterParseAction,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x637265617465 : Bool) then (ctor Option.some [Nat] (rosterActionCreate)) else (if (prim equal value 0x72656e616d65 : Bool) then (ctor Option.some [Nat] (rosterActionRename)) else (if (prim equal value 0x70696e : Bool) then (ctor Option.some [Nat] (rosterActionPin)) else (if (prim equal value 0x64656c657465 : Bool) then (ctor Option.some [Nat] (rosterActionDelete)) else (if (prim equal value 0x6772616e74 : Bool) then (ctor Option.some [Nat] (rosterActionGrant)) else (ctor Option.none [Nat]))))))
+}
+
+definition{
+  name: rosterParsePrincipal,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x706572736f6e : Bool) then (ctor Option.some [Nat] (rosterPrincipalPerson)) else (if (prim equal value 0x6167656e74 : Bool) then (ctor Option.some [Nat] (rosterPrincipalAgent)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: rosterParseTarget,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6e616d6564 : Bool) then (ctor Option.some [Nat] (rosterTargetNamed)) else (if (prim equal value 0x7072696d617279 : Bool) then (ctor Option.some [Nat] (rosterTargetPrimary)) else (if (prim equal value 0x6e6f6e65 : Bool) then (ctor Option.some [Nat] (rosterTargetNone)) else (ctor Option.none [Nat]))))
+}
+
+definition{
+  name: rosterParseName,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x73616d65 : Bool) then (ctor Option.some [Nat] (rosterNameSame)) else (if (prim equal value 0x66726565 : Bool) then (ctor Option.some [Nat] (rosterNameFree)) else (if (prim equal value 0x74616b656e : Bool) then (ctor Option.some [Nat] (rosterNameTaken)) else (if (prim equal value 0x6d616c666f726d6564 : Bool) then (ctor Option.some [Nat] (rosterNameMalformed)) else (ctor Option.none [Nat])))))
+}
+
+definition{
+  name: rosterParseReach,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x77697468696e : Bool) then (ctor Option.some [Nat] (rosterReachWithin)) else (if (prim equal value 0x7769646572 : Bool) then (ctor Option.some [Nat] (rosterReachWider)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: rosterParseConsent,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x796573 : Bool) then (ctor Option.some [Nat] (rosterConsentYes)) else (if (prim equal value 0x6e6f : Bool) then (ctor Option.some [Nat] (rosterConsentNo)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: rosterSliceOf,
+  parameters: [s : Bytes, start : Nat, count : Nat],
+  result: Bytes,
+  body: (match (prim slice s start count : (Option Bytes))
+    | Option.none => 0x
+    | Option.some part => part)
+}
+
+definition{
+  name: rosterFieldEnd,
+  parameters: [s : Bytes, i : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => i
+    | Nat.succ rest => (match (rosterByteAt s i)
+      | Option.none => i
+      | Option.some d => (if (d =? 32) then i else (rosterFieldEnd s (i + 1) rest)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: rosterDecodeField6,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat, v5 : Nat],
+  result: (Option RosterRequest),
+  body: (let e : Nat := (rosterFieldEnd s start (Foundation.Bytes::byteLength s)); (match (rosterParseConsent (rosterSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [RosterRequest])
+    | Option.some v6 => (if (e =? (Foundation.Bytes::byteLength s)) then (ctor Option.some [RosterRequest] (record RosterRequest {action := v1, principal := v2, target := v3, name := v4, reach := v5, consent := v6})) else (ctor Option.none [RosterRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterDecodeField5,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat],
+  result: (Option RosterRequest),
+  body: (let e : Nat := (rosterFieldEnd s start (Foundation.Bytes::byteLength s)); (match (rosterParseReach (rosterSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [RosterRequest])
+    | Option.some v5 => (if (e <? (Foundation.Bytes::byteLength s)) then (rosterDecodeField6 s (e + 1) v1 v2 v3 v4 v5) else (ctor Option.none [RosterRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterDecodeField4,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat],
+  result: (Option RosterRequest),
+  body: (let e : Nat := (rosterFieldEnd s start (Foundation.Bytes::byteLength s)); (match (rosterParseName (rosterSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [RosterRequest])
+    | Option.some v4 => (if (e <? (Foundation.Bytes::byteLength s)) then (rosterDecodeField5 s (e + 1) v1 v2 v3 v4) else (ctor Option.none [RosterRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterDecodeField3,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat],
+  result: (Option RosterRequest),
+  body: (let e : Nat := (rosterFieldEnd s start (Foundation.Bytes::byteLength s)); (match (rosterParseTarget (rosterSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [RosterRequest])
+    | Option.some v3 => (if (e <? (Foundation.Bytes::byteLength s)) then (rosterDecodeField4 s (e + 1) v1 v2 v3) else (ctor Option.none [RosterRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterDecodeField2,
+  parameters: [s : Bytes, start : Nat, v1 : Nat],
+  result: (Option RosterRequest),
+  body: (let e : Nat := (rosterFieldEnd s start (Foundation.Bytes::byteLength s)); (match (rosterParsePrincipal (rosterSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [RosterRequest])
+    | Option.some v2 => (if (e <? (Foundation.Bytes::byteLength s)) then (rosterDecodeField3 s (e + 1) v1 v2) else (ctor Option.none [RosterRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterDecodeField1,
+  parameters: [s : Bytes, start : Nat],
+  result: (Option RosterRequest),
+  body: (let e : Nat := (rosterFieldEnd s start (Foundation.Bytes::byteLength s)); (match (rosterParseAction (rosterSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [RosterRequest])
+    | Option.some v1 => (if (e <? (Foundation.Bytes::byteLength s)) then (rosterDecodeField2 s (e + 1) v1) else (ctor Option.none [RosterRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rosterRule1,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: ((project request reach) =? (rosterReachWider))
+}
+
+definition{
+  name: rosterRule2,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionCreate)) && ((project request name) =? (rosterNameMalformed)))
+}
+
+definition{
+  name: rosterRule3,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionCreate)) && ((project request name) =? (rosterNameSame)))
+}
+
+definition{
+  name: rosterRule4,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionCreate)) && ((project request name) =? (rosterNameTaken)))
+}
+
+definition{
+  name: rosterRule5,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: ((((project request action) =? (rosterActionCreate)) && ((project request principal) =? (rosterPrincipalAgent))) && ((project request consent) =? (rosterConsentNo)))
+}
+
+definition{
+  name: rosterRule6,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: ((project request action) =? (rosterActionCreate))
+}
+
+definition{
+  name: rosterRule7,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: ((project request target) =? (rosterTargetNone))
+}
+
+definition{
+  name: rosterRule8,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: ((project request action) =? (rosterActionPin))
+}
+
+definition{
+  name: rosterRule9,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: ((project request target) =? (rosterTargetPrimary))
+}
+
+definition{
+  name: rosterRule10,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionDelete)) && ((project request principal) =? (rosterPrincipalAgent)))
+}
+
+definition{
+  name: rosterRule11,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionGrant)) && ((project request principal) =? (rosterPrincipalAgent)))
+}
+
+definition{
+  name: rosterRule12,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionRename)) && ((project request name) =? (rosterNameMalformed)))
+}
+
+definition{
+  name: rosterRule13,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionRename)) && ((project request name) =? (rosterNameTaken)))
+}
+
+definition{
+  name: rosterRule14,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionDelete)) && ((project request consent) =? (rosterConsentNo)))
+}
+
+definition{
+  name: rosterRule15,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request action) =? (rosterActionGrant)) && ((project request consent) =? (rosterConsentNo)))
+}
+
+definition{
+  name: rosterRule16,
+  parameters: [request : RosterRequest],
+  result: Bool,
+  body: (((project request principal) =? (rosterPrincipalAgent)) && ((project request consent) =? (rosterConsentNo)))
+}
+
+definition{
+  name: rosterJudge,
+  parameters: [request : RosterRequest],
+  result: Nat,
+  body: (if (rosterRule1 request) then (rosterAnswerWider) else (if (rosterRule2 request) then (rosterAnswerMalformed) else (if (rosterRule3 request) then (rosterAnswerMalformed) else (if (rosterRule4 request) then (rosterAnswerTaken) else (if (rosterRule5 request) then (rosterAnswerAsk) else (if (rosterRule6 request) then (rosterAnswerAllow) else (if (rosterRule7 request) then (rosterAnswerMissing) else (if (rosterRule8 request) then (rosterAnswerAllow) else (if (rosterRule9 request) then (rosterAnswerPrimary) else (if (rosterRule10 request) then (rosterAnswerOwner) else (if (rosterRule11 request) then (rosterAnswerOwner) else (if (rosterRule12 request) then (rosterAnswerMalformed) else (if (rosterRule13 request) then (rosterAnswerTaken) else (if (rosterRule14 request) then (rosterAnswerAsk) else (if (rosterRule15 request) then (rosterAnswerAsk) else (if (rosterRule16 request) then (rosterAnswerAsk) else (rosterAnswerAllow)))))))))))))))))
+}
+
+definition{
+  name: rosterEncodeAnswer,
+  parameters: [code : Nat],
+  result: Bytes,
+  body: (if (code =? (rosterAnswerAllow)) then 0x616c6c6f77 else (if (code =? (rosterAnswerAsk)) then 0x61736b else (if (code =? (rosterAnswerPrimary)) then 0x7072696d617279 else (if (code =? (rosterAnswerMissing)) then 0x6d697373696e67 else (if (code =? (rosterAnswerTaken)) then 0x74616b656e else (if (code =? (rosterAnswerMalformed)) then 0x6d616c666f726d6564 else (if (code =? (rosterAnswerWider)) then 0x7769646572 else (if (code =? (rosterAnswerOwner)) then 0x6f776e6572 else 0x696e76616c6964))))))))
+}
+
+definition{
+  name: rosterDispatch,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (112 <? (Foundation.Bytes::byteLength value)) then 0x696e76616c6964 else (match (rosterDecodeField1 value 0)
+    | Option.none => 0x696e76616c6964
+    | Option.some request => (rosterEncodeAnswer (rosterJudge request)))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -76,11 +76,14 @@
     "source",
     "door",
     "extend",
-    "improve"
+    "improve",
+    "roster",
+    "hold",
+    "budget"
    ],
-   "blake3": "blake3:4ec93bd0729aebf85ee37d712e8e21c7e0eb95ffc7a18b7ce58974a2f1258732",
-   "sha256": "sha256:595099b637591e00ff51858742831c2a800b309134524cc8d11c848bbadf50ec",
-   "vectors": 439,
+   "blake3": "blake3:87b123c856342433f14cda0cbdcbc89cae5e81289d43ac6fa3fd6b720f0d7fff",
+   "sha256": "sha256:16a780cee9558d1451f71cf9f80d5f88cc53b25788d5aead3a89e8708b34a00e",
+   "vectors": 509,
    "source": "https://hologram-technologies.github.io/holospace/agent/app.holo"
   },
   {
