@@ -41,3 +41,8 @@ With Claude Code: `claude mcp add hologram -- node /path/to/shell/mcp-bridge/hol
 
 The tools are Q's, under Q's rules: LexLean modules only, in a Prism project, on a branch. The folder is written only by
 `promote`, offered when the owner starts the command with `--promote`. Read the resource `hologram://welcome` first.
+
+Since 8e of docs/AGENTS-MCP.md the default is the browser: `node mcp-bridge/hologram-agent.mjs [--site <url>] [--engine chromium|firefox|webkit] [--http <port>]`
+opens `<site>/agent.html` (default https://gethologram.ai) in a headless browser whose profile is kept under
+`~/.hologram/browser`, and carries MCP between stdio (and loopback HTTP) and the tab's `hologram.mcp`. The agent's Hologram,
+its account included, is the tab's. `--node` runs the Node runtime above instead. Playwright drives the browser.

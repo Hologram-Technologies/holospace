@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https:; worker-src 'self' blob:; form-action 'none'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types holospace">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<title>Hologram for agents</title>
+<link rel="stylesheet" href="./shell.css">
+<meta name="description" content="Hologram for an AI agent: its own runtime, holospaces and Prism ID in this tab, reached over MCP as hologram.mcp(message). Start at /llms.txt.">
+</head>
+<body>
+<main>
+<h1>Hologram for agents</h1>
+<p>This tab is an agent's own Hologram: its runtime, holospaces and Prism ID, kept by this browser, with no person in the loop.</p>
+<p>An agent that drives this browser calls <code>await hologram.mcp(message)</code> with one MCP JSON-RPC message and gets its answer. MCP 2026-07-28 is answered by the UOR MCP core in this page; a client that opens with <code>initialize</code> is answered too. How to connect, from any agent: <a href="./llms.txt">llms.txt</a>.</p>
+<p id="state" role="status" aria-live="polite">Opening…</p>
+</main>
+<script type="module" src="./agent-tab.bundle.mjs"></script>
+</body>
+</html>

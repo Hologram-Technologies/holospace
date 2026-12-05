@@ -457,17 +457,20 @@ function checkPath(path) {
   return trimmed;
 }
 async function walk(provider, { path = "", limit = 500 } = {}) {
-  const out = [];
+  const whole = typeof provider.tree === "function" ? await provider.tree(path) : null;
+  if (whole) return whole.slice(0, limit).map((entry) => entry.label ? { path: entry.path, dir: entry.dir, size: entry.size, label: entry.label } : { path: entry.path, dir: entry.dir, size: entry.size });
+  let seen = 0;
   const visit = async (folder) => {
-    for (const entry of await provider.readDirectory(folder)) {
-      if (out.length >= limit) return;
+    if (seen >= limit) return [];
+    const entries = await provider.readDirectory(folder);
+    seen += entries.length;
+    const below = await Promise.all(entries.map((entry) => entry.dir ? visit(folder === "" ? entry.name : `${folder}/${entry.name}`) : []));
+    return entries.flatMap((entry, i) => {
       const at = folder === "" ? entry.name : `${folder}/${entry.name}`;
-      out.push(entry.label ? { path: at, dir: entry.dir, size: entry.size, label: entry.label } : { path: at, dir: entry.dir, size: entry.size });
-      if (entry.dir) await visit(at);
-    }
+      return [entry.label ? { path: at, dir: entry.dir, size: entry.size, label: entry.label } : { path: at, dir: entry.dir, size: entry.size }, ...below[i]];
+    });
   };
-  await visit(checkPath(path));
-  return out;
+  return (await visit(checkPath(path))).slice(0, limit);
 }
 var refuse, PATH_MAXIMUM, FILE_RESOURCE;
 var init_workspace = __esm({
@@ -993,6 +996,8 @@ var init_agent_kernel = __esm({
       curate: ["principal", "consent", "action"],
       source: ["path", "principal", "mode"],
       door: ["reversible", "core", "principal", "consent", "checks", "alternative"],
+      account: ["act", "kind", "presence", "signature", "by", "grant", "expiry"],
+      arrive: ["party", "proof", "revoked", "scope", "consent"],
       voice: ["principal", "action", "engine", "privacy", "consent"],
       turn: ["state", "event"],
       relay: ["step", "mark", "waiting", "text"],
@@ -1002,7 +1007,7 @@ var init_agent_kernel = __esm({
       end: ["quiet", "sounds"],
       manner: ["cue", "loaded"]
     });
-    GO = Object.freeze({ egress: ["direct", "relay"], secret: ["allow"], model: ["call"], context: ["admit", "untrusted"], tool: ["ok"], bridge: ["admit"], apply: ["apply"], memo: ["reuse"], toolchain: ["run"], hunk: ["accepted", "rejected", "pending"], ghost: ["show"], instruct: ["include"], exec: ["run"], taint: ["clean", "tainted"], index: ["index"], claim: ["verified"], remember: ["save"], weights: ["run"], review: ["admit"], policy: ["apply"], delegate: ["send", "run", "keep"], ingest: ["ingest"], extract: ["extract"], ground: ["admit", "mark"], cite: ["grounded"], publish: ["push"], curate: ["apply"], source: ["write"], door: ["go"], voice: ["allow"], turn: ["idle", "listening", "hearing", "transcribing", "thinking", "speaking", "stay"], relay: ["send", "speak"], place: ["gpu", "try"], hear: ["large"], speak: ["stream", "try"], end: ["end"], manner: ["lively", "gentle"] });
+    GO = Object.freeze({ egress: ["direct", "relay"], secret: ["allow"], model: ["call"], context: ["admit", "untrusted"], tool: ["ok"], bridge: ["admit"], apply: ["apply"], memo: ["reuse"], toolchain: ["run"], hunk: ["accepted", "rejected", "pending"], ghost: ["show"], instruct: ["include"], exec: ["run"], taint: ["clean", "tainted"], index: ["index"], claim: ["verified"], remember: ["save"], weights: ["run"], review: ["admit"], policy: ["apply"], delegate: ["send", "run", "keep"], ingest: ["ingest"], extract: ["extract"], ground: ["admit", "mark"], cite: ["grounded"], publish: ["push"], curate: ["apply"], source: ["write"], door: ["go"], account: ["go"], arrive: ["pair"], voice: ["allow"], turn: ["idle", "listening", "hearing", "transcribing", "thinking", "speaking", "stay"], relay: ["send", "speak"], place: ["gpu", "try"], hear: ["large"], speak: ["stream", "try"], end: ["end"], manner: ["lively", "gentle"] });
     WORD = /^[a-z]+$/;
     refuse2 = (code, message, extra = {}) => {
       throw Object.assign(new Error(message), { code, ...extra });

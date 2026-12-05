@@ -205,6 +205,45 @@ The UOR MCP core is in front of Hologram for MCP 2026-07-28.
 
 Not yet: stdio through the core (the core is Streamable HTTP only, so stdio keeps the shim); the tab serving through the core (the module is built for it; the tab's bridge still frames calls itself); a published `hologram-agent` package.
 
+## 8d. Phase 3 progress (2026-12-05)
+
+All of Hologram an agent reaches, on branch `claude/agents-phase3`, stacked on Phase 2b.
+
+- Q for agents. `agent.run` runs Q on a goal on the runtime's branch, and the session continues from one call to the next, so an outside agent writes and edits LexLean models by asking Q in words (section 6). Q runs on the model the agent grants with its own key (`--model anthropic:<model>`, the key from `ANTHROPIC_API_KEY`; `openai` and `featherless` likewise; decision A6). The key is sealed in a vault in the process and attached only to its provider's host by the secret and egress words. With no model, Q makes no call (D7). The design's `agent.ask` is this tool: one tool, not two.
+- The agent's own holospaces. `space` lists them, opens one (every tool then works in it) or makes a new one, under the runtime's home; `here` is the folder it was started in.
+- The account. `account` makes the agent's Prism ID (the account word decides, HK-94) and reports it. It lasts as long as the process: Prism ID makes a device's keys non-extractable, so outside a browser they cannot be kept on disk. Keeping one needs a change in `afflom/stitch` (decision A7): a native device whose keys the host keeps sealed at rest. That is the open item below.
+- The gate (`shell/test/agents-gate.test.mjs`): the 36 tools offered are exactly the 36 cases of its table, and an outside agent calls every one over MCP's JSON-RPC, in the order an agent would, each answering as it must; a holospace of its own is made, opened and left; Q, asked by the agent, writes the model on its branch on the agent's key, and Q's rule refuses the manifest.
+- The catalogue the UOR core lists now carries `agent.run`, `space` and `account`; the core is built again by `mcp-core.yml` and pinned again from that run.
+
+Findings already, for the stress test to confirm or add to:
+
+| Finding | Where | What would fix it |
+|---|---|---|
+| An agent account does not outlive the process | Prism ID's non-extractable keys | stitch: a native device whose keys the host keeps sealed (A7) |
+| A built app is gone once a register is written, and `prism.vectors`, `prism.inspect`, `prism.generate` then answer status 2 with no words | `agent-prism.mjs`: the project is made equal to the branch before each line | keep build output across a toolchain write, or say "build again" |
+| `remember` waits for a person's yes even in the agent's own runtime | the remember word (HK-62) has no owner-as-agent case | an owner fact, as `promote` has its grant |
+| `lexlean_format` finds prism-code's own template not in LexLean's canonical spelling (LLL1003) | prism-code 0.11.14's template | upstream, in the template |
+| A theorem is named by its module in the model (`App.answers_with_the_request`), not with the project's prefix | `prism.register` | say so in the tool's description |
+| `run_command` runs at once in the agent's own runtime | the exec word's run mode | as intended for the owner; recorded so the stress test looks at it |
+
+Not done in Phase 3: the tab's own surface through the core; the IDE's debugger and version control beyond checkpoints (section 7); a published `hologram-agent` package, which the stress test needs.
+
+The issue to raise with `afflom/stitch`, for the owner to send (decision A7): "A native device (deviceClass native) cannot keep its keys across a restart outside a browser: createDevice makes them non-extractable, and Node has no IndexedDB to hold a CryptoKey. Proposed: an option for native devices to make the keys extractable only to be sealed at once by a host-supplied key-wrapping key (AES-KW or AES-GCM), with the record saying so (protection: sealed), and loadDevice to unseal them; browser devices unchanged."
+
+## 8e. Browser native (2026-12-05)
+
+The owner, 2026-12-05: "all 100% browser native", "agents can use it without human supervision, seamlessly accessing all Hologram capabilities in any browser", and "a canonical and seamless entry via gethologram.ai". This revises decision A2: the agent's Hologram is a browser tab, not a process; the Node runtime of 8b stays as a fallback (`hologram-agent --node`).
+
+- The tab: `https://gethologram.ai/agent.html` (`agent-tab-page.mjs`, bundled as `agent-tab.bundle.mjs`; `agent-tab.mjs`). It opens the agent's Hologram in the page: the pinned kernels, the browser's own store, the pinned prism-code with Lean's kernel, Q on the agent's own key, and the UOR MCP core in WebAssembly. Nothing leaves the browser except the toolchain fetched once by label and Q's calls to the provider the agent named.
+- No person: the page holds no person's account and offers no person's holospace, so whoever drives it is its owner. The agent keeps its branches (`promote`) and runs commands without asking; every call still goes to the tool word and every write to the source and door words.
+- The account outlives the page: the agent's Prism ID is kept in IndexedDB, which holds a non-extractable key as a browser holds a person's. This closes the first finding of 8d without a change to stitch.
+- Reached three ways, all answered by the same page: `await hologram.mcp(message)` for an agent that drives a browser; `hologram-agent` (now a relay by default), which opens the page in a headless browser with a profile kept under its home and carries stdio or loopback HTTP to it, for an agent with no browser; and WebMCP (`navigator.modelContext.registerTool`) where a browser offers it (not verified in any shipping browser).
+- The entry: `https://gethologram.ai/llms.txt` says all of this in words, `https://gethologram.ai/.well-known/mcp.json` as data (`hologram/agent-entry/1`, Hologram's own schema, since no standard for it is verified). The site's workflow publishes both, the page, its bundle and the pinned core.
+- Measured, Chromium, this machine: the page ready in 0.46 s; `prism.init` 2.7 s, `lexlean_check` 4.8 s with its first fetch, `prism.check` 3.9 s, `prism.build` 0.9 s, `prism.verify` 3.0 s, `prism.run` 1.1 s, all in the tab.
+- Tests: `shell/test/agent-tab.browser.test.mjs` in Chromium, Firefox and WebKit: the page opens, the agent makes its Prism ID and a holospace, writes and keeps, reloads, and finds both; MCP 2026-07-28 through the core in the page. `shell/test/hologram-agent-relay.browser.test.mjs`: the command carries stdio to the headless tab, and a second start finds the same Prism ID.
+
+Left: `npx hologram-agent` needs the package published; the site needs the stack merged and the pages workflow run; the core is pinned again from the run that carries the final catalogue.
+
 ## 9. Not verified
 
 1. The UOR core's speed in WebAssembly. (Settled 2026-12-05: its generated Rust, `mcp_step` at `2f307e2`, builds for `wasm32-unknown-unknown` unchanged, in 33 s, a 3.3 MB library; not yet linked into a module or run.)

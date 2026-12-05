@@ -6,7 +6,7 @@
 import { askAll } from "./agent-kernel.mjs";
 import { mcpToolList } from "./agent-tools.mjs";
 
-const RUN = Object.freeze({
+export const RUN = Object.freeze({
   name: "agent.run",
   description: "Run the holospace's own agent on a goal, on its branch (never the live tree). Gives the answer, the branch's checkpoint and the transcript, each by its BLAKE3 label.",
   inputSchema: { type: "object", properties: { goal: { type: "string", description: "what the agent should do" }, mode: { type: "string", enum: ["agent", "plan", "ask"], description: "Agent (default), Plan or Ask" } }, required: ["goal"], additionalProperties: false },

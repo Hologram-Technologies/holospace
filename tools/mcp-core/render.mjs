@@ -1,5 +1,5 @@
 // Renders what Hologram's MCP provider lists (mcp/src/HologramCatalogue.lex.tex) from its one source: the tool table
-// (shell/agent-tools.mjs, plus hologram-agent's promote), the welcome (shell/mcp-serve.mjs WELCOME) and the Prism
+// (shell/agent-tools.mjs, plus Q's agent.run and hologram-agent's promote, space and account), the welcome (shell/mcp-serve.mjs WELCOME) and the Prism
 // skill of the pinned release (its prompt names). The UOR MCP core lists tools, resources and prompts from LexLean data
 // (its Provider's listTools returns a list; it cannot ask the host), so the table is written here as LexLean, and
 // shell/test/mcp-core.test.mjs holds the rendered module to the table: one source, as tools/kernel-words renders the
@@ -78,9 +78,10 @@ async function main() {
   const at = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
   const { mcpToolList } = await import(new URL("shell/agent-tools.mjs", ROOT));
   const { WELCOME } = await import(new URL("shell/mcp-serve.mjs", ROOT));
-  const { PROMOTE } = await import(new URL("shell/mcp-bridge/hologram-agent.mjs", ROOT));
+  const { PROMOTE, SPACE, ACCOUNT } = await import(new URL("shell/mcp-bridge/hologram-agent.mjs", ROOT));
+  const { RUN } = await import(new URL("shell/agent-headless.mjs", ROOT));
   const prompts = JSON.parse(await readFile(at("--prompts") ?? fileURLToPath(new URL("mcp/prompts.json", ROOT)), "utf8"));
-  const text = render({ tools: [...mcpToolList(), PROMOTE], welcome: WELCOME, prompts });
+  const text = render({ tools: [...mcpToolList(), RUN, PROMOTE, SPACE, ACCOUNT], welcome: WELCOME, prompts });
   if (argv.includes("--check")) {
     const disk = await readFile(OUT, "utf8").catch(() => null);
     if (disk !== text) { process.stderr.write("mcp/src/HologramCatalogue.lex.tex differs from the table: run node tools/mcp-core/render.mjs\n"); process.exit(1); }

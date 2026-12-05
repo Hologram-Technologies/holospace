@@ -520,6 +520,8 @@ var init_agent_kernel = __esm({
       curate: ["principal", "consent", "action"],
       source: ["path", "principal", "mode"],
       door: ["reversible", "core", "principal", "consent", "checks", "alternative"],
+      account: ["act", "kind", "presence", "signature", "by", "grant", "expiry"],
+      arrive: ["party", "proof", "revoked", "scope", "consent"],
       voice: ["principal", "action", "engine", "privacy", "consent"],
       turn: ["state", "event"],
       relay: ["step", "mark", "waiting", "text"],
@@ -529,7 +531,7 @@ var init_agent_kernel = __esm({
       end: ["quiet", "sounds"],
       manner: ["cue", "loaded"]
     });
-    GO = Object.freeze({ egress: ["direct", "relay"], secret: ["allow"], model: ["call"], context: ["admit", "untrusted"], tool: ["ok"], bridge: ["admit"], apply: ["apply"], memo: ["reuse"], toolchain: ["run"], hunk: ["accepted", "rejected", "pending"], ghost: ["show"], instruct: ["include"], exec: ["run"], taint: ["clean", "tainted"], index: ["index"], claim: ["verified"], remember: ["save"], weights: ["run"], review: ["admit"], policy: ["apply"], delegate: ["send", "run", "keep"], ingest: ["ingest"], extract: ["extract"], ground: ["admit", "mark"], cite: ["grounded"], publish: ["push"], curate: ["apply"], source: ["write"], door: ["go"], voice: ["allow"], turn: ["idle", "listening", "hearing", "transcribing", "thinking", "speaking", "stay"], relay: ["send", "speak"], place: ["gpu", "try"], hear: ["large"], speak: ["stream", "try"], end: ["end"], manner: ["lively", "gentle"] });
+    GO = Object.freeze({ egress: ["direct", "relay"], secret: ["allow"], model: ["call"], context: ["admit", "untrusted"], tool: ["ok"], bridge: ["admit"], apply: ["apply"], memo: ["reuse"], toolchain: ["run"], hunk: ["accepted", "rejected", "pending"], ghost: ["show"], instruct: ["include"], exec: ["run"], taint: ["clean", "tainted"], index: ["index"], claim: ["verified"], remember: ["save"], weights: ["run"], review: ["admit"], policy: ["apply"], delegate: ["send", "run", "keep"], ingest: ["ingest"], extract: ["extract"], ground: ["admit", "mark"], cite: ["grounded"], publish: ["push"], curate: ["apply"], source: ["write"], door: ["go"], account: ["go"], arrive: ["pair"], voice: ["allow"], turn: ["idle", "listening", "hearing", "transcribing", "thinking", "speaking", "stay"], relay: ["send", "speak"], place: ["gpu", "try"], hear: ["large"], speak: ["stream", "try"], end: ["end"], manner: ["lively", "gentle"] });
     WORD = /^[a-z]+$/;
     refuse = (code, message, extra = {}) => {
       throw Object.assign(new Error(message), { code, ...extra });
@@ -1251,7 +1253,8 @@ var mcpToolList = () => Object.entries(TOOLS).map(([name, t]) => ({ name, descri
 // agent-mcp.mjs
 init_store();
 var dec10 = new TextDecoder();
-function mcpTab({ kernels, tools, keys, pairings, approve, now = () => Date.now(), channel = "loopback", skill = null }) {
+function mcpTab({ kernels, tools, keys, pairings, approve, now = () => Date.now(), channel = "loopback", skill = null, arrive = null }) {
+  const ended = (record) => Number.isFinite(record?.expires) && now() > record.expires;
   const seen = /* @__PURE__ */ new Map();
   const prune = () => {
     const t = now();
@@ -1273,16 +1276,27 @@ function mcpTab({ kernels, tools, keys, pairings, approve, now = () => Date.now(
           if (raw.length !== 65) return socket.close();
           const fp = await fingerprint(raw);
           let record = await pairings.get(fp);
+          if (record?.live && ended(record) && msg.account) record = null;
           if (!record) {
-            const yes = await approve(fp);
+            let yes = null;
+            if (msg.account && arrive) {
+              const asked = ["read", "write", "network"].includes(msg.allowed) ? msg.allowed : "read";
+              const first = await arrive(fp, msg.account, asked);
+              if (first.answer === "pair") yes = first.grant;
+              else if (first.answer === "ask") {
+                const said = await approve(fp);
+                const second = said ? await first.again("fresh") : null;
+                if (second?.answer === "pair") yes = { ...second.grant, allowed: said.allowed, scope: said.scope ?? second.grant.scope };
+              }
+            } else yes = await approve(fp);
             if (!yes) {
               await reply("refused", { reason: "not paired" });
               return socket.close();
             }
-            record = { fp, key: b64(raw), allowed: yes.allowed, scope: yes.scope ?? "all", live: true };
+            record = { fp, key: b64(raw), allowed: yes.allowed, scope: yes.scope ?? "all", live: true, ...yes.expires ? { expires: yes.expires } : {}, ...yes.prism ? { account: { prism: yes.prism, device: yes.device } } : {} };
             await pairings.set(fp, record);
           }
-          if (!record.live) {
+          if (!record.live || ended(record)) {
             await reply("refused", { reason: "revoked" });
             return socket.close();
           }
@@ -1302,7 +1316,7 @@ function mcpTab({ kernels, tools, keys, pairings, approve, now = () => Date.now(
           signature: signatureOk ? "valid" : "invalid",
           nonce: fresh,
           time: Number.isFinite(body.at) && Math.abs(now() - body.at) <= WINDOW_MS ? "within" : "stale",
-          session: current?.live ? "live" : "revoked",
+          session: current?.live && !ended(current) ? "live" : "revoked",
           channel,
           frame: shape ? "admitted" : "refused"
         });

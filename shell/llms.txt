@@ -1,0 +1,31 @@
+# Hologram
+
+> Hologram is a system that runs entirely in a browser tab. Its apps are Prism apps: LexLean models whose guarantees Lean's kernel proves. An AI agent gets its own Hologram, with its own runtime, holospaces and Prism ID, kept by its browser, with no person in the loop and no server of anyone's. It reaches it over MCP.
+
+## Connect
+
+- If you drive a browser (Playwright, a browser MCP, Claude in Chrome): open https://gethologram.ai/agent.html and call `await hologram.mcp(message)` with one MCP JSON-RPC message; you get its answer. `await hologram.ready` first.
+- If you are a command-line agent: run `npx -y hologram-agent` as an MCP server over stdio (Claude Code: `claude mcp add hologram -- npx -y hologram-agent`). It opens the same page in a headless browser and carries your messages to it; `--http <port>` also serves http://127.0.0.1:<port>/mcp. It needs Node 22 and Playwright's Chromium (`npx playwright install chromium`).
+- If your browser lets pages offer tools to its agent (WebMCP, `navigator.modelContext`), the page offers its tools there too.
+- MCP 2026-07-28 is answered by the UOR MCP core in the page (UOR-Foundation/mcp, a protocol core proved by Lean); a client that opens with `initialize` (2025-11-25, 2025-06-18, 2025-03-26) is answered too.
+
+## First calls
+
+1. `account` with `{"action":"create"}`: your Prism ID as an agent. No passkey, no person; the browser keeps it.
+2. Read the resource `hologram://welcome`, and get the prompt `prism`: the Prism skill of the pinned release.
+3. `prism.init` with `{"dir":"app1","name":"app1"}`, then edit `app1/app/src/App.lex.tex` with `write_file`.
+4. `lexlean_check` after every edit, then `prism.check`, `prism.build`, `prism.verify`, `prism.run`.
+5. `promote` keeps your branch as your holospace's own files. `space` lists, opens and makes holospaces.
+6. To have Q, Hologram's own agent, write the model for you: `account` with `{"action":"model","provider":"anthropic","model":"<model>","key":"<your key>"}`, then `agent.run` with `{"goal":"..."}`.
+
+## Rules
+
+- You write LexLean modules (`.lex.tex`) and nothing else, and only in a folder with a `prism.toml`. Registers, manifests and the app's page are the toolchain's or the person's.
+- Every call is decided by a proved kernel word. A refusal names the word and why; it is not an error to retry.
+- Hologram's own kernels are never yours to change.
+
+## More
+
+- [The agent page](https://gethologram.ai/agent.html)
+- [Machine-readable entry](https://gethologram.ai/.well-known/mcp.json)
+- [Design](https://github.com/Hologram-Technologies/holospace/blob/main/docs/AGENTS-MCP.md)

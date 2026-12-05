@@ -56,7 +56,7 @@ definition{
   name: providerInfo,
   parameters: [],
   result: Extension::ProviderInfo,
-  body: (record Extension::ProviderInfo {serverInfo := (hologramInfo), instructions := (ctor Option.some [String] "Hologram, run by you over a folder. Read the resource hologram://welcome first. You write LexLean modules only, on your own branch; every call is decided by Hologram's kernel words."), capabilities := (hologramCapabilities), discoverCache := (listCache), paramRules := (Admission::rulesOf (HologramCatalogue::hologramTools)), toolCallLimit := (toolCallLimit), requestStateKey := 0x, taskStoreTag := (storeTag)}),
+  body: (record Extension::ProviderInfo {serverInfo := (hologramInfo), instructions := (ctor Option.some [String] "Hologram, yours: your own runtime, holospaces and Prism ID. Read the resource hologram://welcome first. You write LexLean modules only, on your own branch; every call is decided by Hologram's kernel words."), capabilities := (hologramCapabilities), discoverCache := (listCache), paramRules := (Admission::rulesOf (HologramCatalogue::hologramTools)), toolCallLimit := (toolCallLimit), requestStateKey := 0x, taskStoreTag := (storeTag)}),
   axioms: [Quot.sound, propext],
   executable: true
 }
