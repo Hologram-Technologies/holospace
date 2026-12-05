@@ -39,9 +39,11 @@ export async function mirrorOf(workspace, { root = "/workspace", limit = 20000 }
 export function sessionOn({ kernels, vault, store, live, branch, settings, session, root = "/workspace", execFor = null, wrap = (tools) => tools, plugins = null, onHelpers = () => {}, catalogue = null }) {
   const granted = settings?.models?.[0] ? grantFor(settings, settings.models[0].model) : null;
   // Each branch runs prism-code's verbs in a project holospace of its own, made at its first verb (Q's and each helper's).
+  // The options go with the line: `verb` says the line is a prism-code verb, whose writes are the toolchain's (HK-71).
+  // Dropped, every verb's own output (build's CONFORMANCE.md, init's template) was refused as the agent's write.
   const execOf = (b) => {
     let made = null;
-    return execFor ? async (line) => (await (made ??= Promise.resolve(execFor(b)).catch((error) => { made = null; throw error; })))(line) : null;
+    return execFor ? async (line, options) => (await (made ??= Promise.resolve(execFor(b)).catch((error) => { made = null; throw error; })))(line, options) : null;
   };
   // `wrap` adds tools the page has and this module does not know of (the network's: agent-net.mjs; the app's View:
   // agent-drive.mjs). It is given the settings too, for a tool that follows the person's run mode. `plugins` are the

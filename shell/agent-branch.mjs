@@ -91,7 +91,7 @@ export async function openBranch({ kernels, store, live, session, root = "/works
         : principal !== "agent" ? `the source word answered ${said} to ${principal} for ${rel}`
         : projects.size === 0 ? `${rel} is a file of a project whose files are code, and there an agent only reads`
         : kind === "lexlean" ? `${rel} is a LexLean module, and the source word answered ${said}`
-        : kind === "register" ? `${rel} is a register or manifest of the project: the person writes it, an agent writes only LexLean modules (.lex.tex)`
+        : kind === "register" ? `${rel} is a register or manifest of the project: the person writes it, an agent writes only LexLean modules (.lex.tex). To register a capability the model proves, call prism.register`
         : kind === "page" ? `${rel} is the app's page, which is code: an agent writes only LexLean modules (.lex.tex)`
         : `${rel} is not a LexLean module: an agent writes only LexLean modules (.lex.tex)`;
       refuse("agent.source", why, { answer: said });

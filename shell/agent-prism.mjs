@@ -43,6 +43,21 @@ export function prismExec({ project, shell, branch, root = "/workspace" }) {
     // A project's prism.toml first, so the rest of what init made is classed inside that project (HK-71).
     const order = [...after].sort(([a], [b]) => (b === "prism.toml" || b.endsWith("/prism.toml")) - (a === "prism.toml" || a.endsWith("/prism.toml")));
     let refused = null;
+    // What is derived from the model (under .prism/) stays in the project, and only a verb of the toolchain changes it
+    // there. A line of the agent's own that changed, planted or removed such a file wrote it as the agent: the source
+    // word is asked as for any write of the agent's (it refuses, INV-001), and the file is put back as it was.
+    if (!verb) {
+      const derived = (path) => path.split("/").includes(".prism");
+      for (const path of new Set([...theirs.keys(), ...after.keys()].filter(derived))) {
+        const was = theirs.get(path), now = after.get(path);
+        if (was && now ? same(was, now) : was === now) continue;
+        try { if (now) await branch.write(path, now); else await branch.remove(path); } catch (error) {
+          if (error?.code !== "agent.source") throw error;
+          if (was) await project.workspace.writeFile(path, was); else await project.workspace.delete(path);
+          refused ??= error;
+        }
+      }
+    }
     for (const [path, bytes] of order) {
       if (path.split("/").some((p) => p === ".prism" || p === ".lexlean" || p === ".lake")) continue; // build output stays in the project
       if (same(mine.get(path), bytes)) continue;
