@@ -1,0 +1,42 @@
+[
+ {
+  "name": "prism",
+  "description": "Author, kernel-verify and build self-verifying Prism applications (.holo archives) from LexLean 1.2 models (.lex.tex) using only the local prism-code CLI. Use whenever creating, editing, proving, auditing or packaging a Prism app, a prism.toml manifest or a LexLean model, or when asked whether a .holo can be trusted before it runs."
+ },
+ {
+  "name": "prism-apps-booking",
+  "description": "The Prism skill's reference apps/booking.md."
+ },
+ {
+  "name": "prism-apps-budget",
+  "description": "The Prism skill's reference apps/budget.md."
+ },
+ {
+  "name": "prism-apps-chess",
+  "description": "The Prism skill's reference apps/chess.md."
+ },
+ {
+  "name": "prism-apps-dashboard",
+  "description": "The Prism skill's reference apps/dashboard.md."
+ },
+ {
+  "name": "prism-apps-klondike",
+  "description": "The Prism skill's reference apps/klondike.md."
+ },
+ {
+  "name": "prism-apps-messenger",
+  "description": "The Prism skill's reference apps/messenger.md."
+ },
+ {
+  "name": "prism-design",
+  "description": "The Prism skill's reference design.md."
+ },
+ {
+  "name": "prism-lexlean-1.2",
+  "description": "The Prism skill's reference lexlean-1.2.md."
+ },
+ {
+  "name": "prism-template-contract",
+  "description": "The Prism skill's reference template-contract.md."
+ }
+]

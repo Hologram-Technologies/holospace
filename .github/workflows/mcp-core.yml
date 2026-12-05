@@ -1,0 +1,103 @@
+name: mcp core
+# Builds Hologram's MCP core (mcp/README.md, docs/AGENTS-MCP.md 8c): UOR-Foundation/mcp's protocol core at the commit it
+# is pinned to, with Hologram's provider (mcp/src) beside it, checked and exported by LexLean at the core's own pinned
+# revision, with Lean's kernel proving its certificates, then built to WebAssembly. The toolchains are installed by the
+# core's own CI helpers (.github/lexlean-ci/lib.sh there), so this builds with what the core is checked with. It
+# publishes the module and its BLAKE3 label as an artifact; pinning it in shell/mcp-bridge/hologram-core.json is a
+# commit of its own, held to that label.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["mcp/**", "tools/mcp-core/**", ".github/workflows/mcp-core.yml"]
+concurrency:
+  group: mcp-core-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CORE_REPOSITORY: UOR-Foundation/mcp
+  CORE_COMMIT: 2f307e2e96e90357e03db2f005378b948e64644d
+  ELAN_VERSION: v4.2.4
+  ELAN_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
+  CARGO_TERM_COLOR: never
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: ${{ env.CORE_COMMIT }}
+          path: core
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: The catalogue is the tool table's
+        run: node tools/mcp-core/render.mjs --check
+      - name: Restore lexlean at the core's pinned revision
+        id: lexlean
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.lexlean-bin
+          key: lexlean-${{ runner.os }}-${{ hashFiles('core/.github/lexlean.rev') }}
+      - name: Rust, lexlean, elan and Lean, as the core's CI installs them
+        working-directory: core
+        run: |
+          . .github/lexlean-ci/lib.sh
+          gate "install Rust" install_rust
+          gate "install lexlean" install_lexlean
+          gate "install elan" install_elan
+          gate "install Lean" install_lean
+      - name: Save lexlean
+        if: steps.lexlean.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.lexlean-bin
+          key: lexlean-${{ runner.os }}-${{ hashFiles('core/.github/lexlean.rev') }}
+      - name: Hologram's provider beside the core
+        run: node tools/mcp-core/assemble.mjs core
+      - name: Lock and check (LexLean)
+        working-directory: core
+        run: |
+          export PATH="$HOME/.lexlean-bin/bin:$HOME/.elan/bin:$PATH"
+          lexlean --color never lock
+          lexlean --color never check 2>&1 | tee check.txt
+      - name: Export the root (Lean's kernel proves its certificates)
+        working-directory: core
+        run: |
+          export PATH="$HOME/.lexlean-bin/bin:$HOME/.elan/bin:$PATH"
+          read -r source semantic < <(sed -n 's/.*source \([0-9a-f]*\), semantic \([0-9a-f]*\).*/\1 \2/p' check.txt)
+          lock=$(sha256sum lexlean.lock | cut -c1-64)
+          printf '{"expect":{"lock_sha256":"%s","semantic_id":"%s","source_id":"%s"},"roots":[{"package":{"name":"hologram_mcp","version":"0.1.0"},"root":"UorMcp.Hologram.hologramRun","targets":[{"digest":"f5095d80d7771c6ab6a6aa4c38fdce0621322c9d1e5b6f85435a4f2dbd410b35","id":"rust-std"}]}],"spec":"lexlean/production-request/1"}' "$lock" "$semantic" "$source" > hologram-request.json
+          cat hologram-request.json
+          lexlean --color never production build --request hologram-request.json
+          package=$(find .lexlean/production -mindepth 4 -maxdepth 4 -type d -path '*/packages/rust-std/hologram_mcp' | head -1)
+          test -n "$package"
+          cp -r "$package" ../mcp/hologram_mcp
+      - name: WebAssembly
+        working-directory: mcp/shim
+        run: |
+          rustup target add wasm32-unknown-unknown
+          RUSTFLAGS="-C link-arg=-zstack-size=8388608" cargo build --release --target wasm32-unknown-unknown
+          mkdir -p ../../out
+          cp target/wasm32-unknown-unknown/release/hologram_mcp_shim.wasm ../../out/hologram-core.wasm
+          cp ../hologram_mcp/provenance.json ../../out/provenance.json
+          cp ../../core/hologram-request.json ../../out/request.json
+      - name: Its label
+        run: |
+          node --input-type=module -e '
+            const { readFile, writeFile } = await import("node:fs/promises");
+            const { labelOf } = await import("./shell/store.mjs");
+            const bytes = new Uint8Array(await readFile("out/hologram-core.wasm"));
+            const pin = { wasm: "hologram-core.wasm", blake3: labelOf(bytes), bytes: bytes.length, core: { repository: process.env.CORE_REPOSITORY, commit: process.env.CORE_COMMIT }, source: process.env.GITHUB_SHA };
+            await writeFile("out/hologram-core.json", JSON.stringify(pin, null, 1) + "\n");
+            console.log(pin);'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hologram-core
+          path: out/

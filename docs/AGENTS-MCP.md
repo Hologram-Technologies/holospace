@@ -150,6 +150,8 @@ Open: version control beyond checkpoints, and a debugger, are not in the table. 
 
 As the brief's section 5, with these changes from the decisions: Phase 2 builds no gateway; Phase 5's run starts from the site's discovery file and one command, and is run with two agent programs.
 
+Added by the owner on 2026-12-05: once Phase 3 is done and published, an agent stress test. Outside agents (at least two programs) are given only the published command and the welcome, and use Hologram as a user would: every gap they hit, every refusal that did not explain itself, every step that needed a person, and every feature they ask for to make it more valuable and seamless, written up as findings with the transcript that shows each. Phase 4 starts from those findings.
+
 ## 8a. Phase 1 progress (2026-12-05)
 
 Built on branch `claude/agents-account-words`.
@@ -188,6 +190,20 @@ Built on branch `claude/agents-endpoint`, stacked on Phase 1.
 The UOR core is not yet in front (A8). What was found: its tools must be LexLean too. A tool is a function of the core's `Provider`, answering `perform` with an effect the host carries out (`PROVIDER-EFFECTS.md` there), and the core's exports so far carry the fixture provider. So putting it in front of Hologram is a LexLean provider of Hologram's tool table whose every call is one effect, "call this tool", carried out by `tools.call` (and so by the kernel words), exported by LexLean and built by PrismPM, as `UOR-Foundation/lexlean-mcp` builds its gateway. That is the next step of this phase, with the LexLean session. Until then the methods are `mcp-serve.mjs`'s, and a client that asks for 2026-07-28 is answered with 2025-11-25.
 
 Next step: Phase 2b, the UOR core as the protocol layer, as above. Then Phase 3, the IDE and all of Hologram.
+
+## 8c. Phase 2b progress (2026-12-05)
+
+The UOR MCP core is in front of Hologram for MCP 2026-07-28.
+
+- The provider: `mcp/src/Hologram.lex.tex`, in LexLean beside the core, its root `UorMcp.Hologram.hologramRun` the core's `StepServe.serveStep`. The core does the protocol; a tool call passes its checks (the tool exists, the arguments meet its schema) and is then asked of the host as effect 1, which `hologram-agent` runs through `tools.call`, and so through the kernel words. A prompt is effect 2; the task table effect 4. What it lists, `mcp/src/HologramCatalogue.lex.tex`, is rendered from the tool table by `tools/mcp-core/render.mjs` and held to it by a test.
+- The build: `.github/workflows/mcp-core.yml`, on Linux with the toolchains the core's own CI installs (its `lib.sh`): LexLean at `5dccf9e5` checks the 67 modules, exports the root with Lean's kernel proving its certificates, and the export is built to WebAssembly (`mcp/shim`). First run: 47539532746, 63 minutes, success. The export failed on the Windows machine this was written on, for the core's own roots too, with no reason given; on Linux it passes.
+- The pin: `shell/mcp-bridge/hologram-core.wasm`, 996,750 bytes, `blake3:dad178aeab0aa54b3816c5bc8f0ae116b6114cea3245d56de3476b808da65b10`, named in `hologram-core.json` with the core's commit and the source commit; `openHologramCore` refuses bytes that are not that label.
+- Served: `hologram-agent --http` sends a request that carries `MCP-Protocol-Version: 2026-07-28` and no session to the core; a client that opens with `initialize` keeps `mcp-serve.mjs` (decision A8's shim). `server/discover` took 25 ms and `tools/list` 7 ms through the core, on this machine.
+- Tests: `shell/test/mcp-core.test.mjs`. Through the core, a read reaches Hologram, Q's rule refuses a manifest write, and an unknown tool, mistyped arguments, an `Mcp-Name` that differs from the body and a foreign Origin are refused by the core before any tool runs.
+- Conformance, the pinned suite (`cf022cbb`) against `hologram-agent --http`. Revision 2026-07-28, through the core: `tools-list` 4/4, `resources-list` 2/2, `prompts-list` 2/2, `dns-rebinding-protection` 2/2, `http-header-validation` 14/14, `caching` 8/8, `sep-2164-resource-not-found` 4/4, `server-stateless` 21/25; the 4 are "not testable" without the suite's diagnostic fixture tools (`test_missing_capability`, `test_streaming_elicitation`, `test_logging_tool`), which the core passes with its fixture provider (37 of 37, section above). Revision 2025-11-25, through the shim: the 7 applicable scenarios, 17 of 17 checks.
+- The core's fixture export, hosted the same way, passes the MCP project's oracle as its native host does: 37 of 37 required, 12 of 13 not scored, nothing failing, every message schema-valid.
+
+Not yet: stdio through the core (the core is Streamable HTTP only, so stdio keeps the shim); the tab serving through the core (the module is built for it; the tab's bridge still frames calls itself); a published `hologram-agent` package.
 
 ## 9. Not verified
 

@@ -1,0 +1,223 @@
+\begin{lexlean}{Hologram}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{mcp.core@1.0.0}
+\importmodule{Admission}
+\importmodule{Capabilities}
+\importmodule{Common}
+\importmodule{Content}
+\importmodule{Extension}
+\importmodule{Fixture}
+\importmodule{HostEffect}
+\importmodule{Json}
+\importmodule{JsonWrite}
+\importmodule{Methods}
+\importmodule{Refusal}
+\importmodule{ResourceFixture}
+\importmodule{StepServe}
+\importmodule{Tasks}
+\importmodule{Tools}
+\importmodule{HologramCatalogue}
+\title{MCP extension point}
+\begin{semanticmodule}
+definition{name: callTag, parameters: [], result: Nat, body: 1, executable: true}
+
+definition{name: promptTag, parameters: [], result: Nat, body: 2, executable: true}
+
+definition{name: storeTag, parameters: [], result: Nat, body: 4, executable: true}
+
+definition{name: toolCallLimit, parameters: [], result: Nat, body: 600, executable: true}
+
+definition{
+  name: hologramInfo,
+  parameters: [],
+  result: Common::Implementation,
+  body: (record Common::Implementation {name := "hologram", title := (ctor Option.some [String] "Hologram"), version := "0.1.0", description := (ctor Option.some [String] "Hologram: Prism apps, LexLean models proved by Lean's kernel, served by the UOR MCP core"), websiteUrl := (ctor Option.some [String] "https://gethologram.ai"), icons := (ctor Option.none [(List Common::Icon)])}),
+  executable: true
+}
+
+definition{
+  name: listCache,
+  parameters: [],
+  result: Common::CacheHint,
+  body: (record Common::CacheHint {ttlMs := 0, cacheScope := (ctor Common::CacheScope.private)}),
+  executable: true
+}
+
+definition{
+  name: hologramCapabilities,
+  parameters: [],
+  result: Capabilities::ServerCapabilities,
+  body: (record Capabilities::ServerCapabilities {experimental := (ctor Option.none [Json::JsonObject]), logging := (ctor Option.none [Json::JsonObject]), completions := (ctor Option.none [Json::JsonObject]), prompts := (ctor Option.some [Capabilities::ListChangedCapability] (record Capabilities::ListChangedCapability {listChanged := (ctor Option.none [Bool])})), resources := (ctor Option.some [Capabilities::ResourcesCapability] (record Capabilities::ResourcesCapability {subscribe := (ctor Option.none [Bool]), listChanged := (ctor Option.none [Bool])})), tools := (ctor Option.some [Capabilities::ListChangedCapability] (record Capabilities::ListChangedCapability {listChanged := (ctor Option.none [Bool])})), extensions := (ctor Option.none [Json::JsonObject])}),
+  executable: true
+}
+
+definition{
+  name: providerInfo,
+  parameters: [],
+  result: Extension::ProviderInfo,
+  body: (record Extension::ProviderInfo {serverInfo := (hologramInfo), instructions := (ctor Option.some [String] "Hologram, run by you over a folder. Read the resource hologram://welcome first. You write LexLean modules only, on your own branch; every call is decided by Hologram's kernel words."), capabilities := (hologramCapabilities), discoverCache := (listCache), paramRules := (Admission::rulesOf (HologramCatalogue::hologramTools)), toolCallLimit := (toolCallLimit), requestStateKey := 0x, taskStoreTag := (storeTag)}),
+  axioms: [Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: noMembers,
+  parameters: [],
+  result: (List (String * Json::Json)),
+  body: (nil (String * Json::Json)),
+  executable: true
+}
+
+definition{
+  name: argumentsOf,
+  parameters: [params : Methods::CallToolParams],
+  result: Json::Json,
+  body: (match (project params arguments)
+    | Option.none => (ctor Json::Json.object (noMembers))
+    | Option.some given => (ctor Json::Json.object (project given members))),
+  executable: true
+}
+
+definition{
+  name: callPayload,
+  parameters: [params : Methods::CallToolParams],
+  result: Bytes,
+  body: (match (JsonWrite::writeJson (ctor Json::Json.object (cons ("name", (ctor Json::Json.text (project params name))) (cons ("arguments", (argumentsOf params)) (noMembers)))))
+    | Result.ok written => written
+    | Result.error refusal => 0x),
+  axioms: [Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: asking,
+  parameters: [tag : Nat, payload : Bytes],
+  result: HostEffect::EffectRequest,
+  body: (record HostEffect::EffectRequest {tag := tag, payload := payload}),
+  executable: true
+}
+
+definition{
+  name: mismatch,
+  parameters: [],
+  result: Refusal::ProviderRefusal,
+  body: (ctor Refusal::ProviderRefusal.internal "the outcomes of the effects do not match the request"),
+  executable: true
+}
+
+definition{
+  name: outcomeText,
+  parameters: [outcome : Bytes],
+  result: String,
+  body: (match (prim slice outcome 1 (prim subtract (prim length outcome : Nat) 1 : Nat) : (Option Bytes))
+    | Option.none => ""
+    | Option.some rest => (match (prim utf8_decode rest : (Option String))
+      | Option.none => ""
+      | Option.some found => found)),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: outcomeFailed,
+  parameters: [outcome : Bytes],
+  result: Bool,
+  body: (match (prim index outcome 0 : (Option UInt8))
+    | Option.some octet => ((prim to_nat octet : Nat) =? 1)
+    | Option.none => true),
+  axioms: [Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: behave,
+  parameters: [completed : (List HostEffect::Completed), params : Methods::CallToolParams],
+  result: (Result Methods::Progressed Refusal::ProviderRefusal),
+  body: (match completed
+    | List.nil => (ctor Result.error [Methods::Progressed, Refusal::ProviderRefusal] (ctor Refusal::ProviderRefusal.effectRequested (asking (callTag) (callPayload params))))
+    | List.cons head rest => (match rest
+      | List.nil => (if ((project head tag) =? (callTag)) then (ctor Result.ok [Methods::Progressed, Refusal::ProviderRefusal] (Fixture::outcome (cons (Fixture::textBlock (outcomeText (project head outcome))) (nil Content::ContentBlock)) (ctor Option.none [Json::Json]) (outcomeFailed (project head outcome)) (nil Methods::ProgressStep))) else (ctor Result.error [Methods::Progressed, Refusal::ProviderRefusal] (mismatch)))
+      | List.cons next more => (ctor Result.error [Methods::Progressed, Refusal::ProviderRefusal] (mismatch)))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: promptOutcome,
+  parameters: [completed : (List HostEffect::Completed), params : Methods::GetPromptParams],
+  result: (Result Extension::PromptOutcome Refusal::ProviderRefusal),
+  body: (match completed
+    | List.nil => (ctor Result.ok [Extension::PromptOutcome, Refusal::ProviderRefusal] (ctor Extension::PromptOutcome.perform (asking (promptTag) (prim utf8_encode (project params name) : Bytes))))
+    | List.cons head rest => (match rest
+      | List.nil => (if ((project head tag) =? (promptTag)) then (if (outcomeFailed (project head outcome)) then (ctor Result.error [Extension::PromptOutcome, Refusal::ProviderRefusal] (ctor Refusal::ProviderRefusal.unknownPrompt (project params name))) else (ctor Result.ok [Extension::PromptOutcome, Refusal::ProviderRefusal] (ctor Extension::PromptOutcome.complete (record Methods::GetPromptResult {description := (ctor Option.none [String]), messages := (cons (record Content::PromptMessage {role := (ctor Common::Role.user), content := (Fixture::textBlock (outcomeText (project head outcome)))}) (nil Content::PromptMessage))})))) else (ctor Result.error [Extension::PromptOutcome, Refusal::ProviderRefusal] (mismatch)))
+      | List.cons next more => (ctor Result.error [Extension::PromptOutcome, Refusal::ProviderRefusal] (mismatch)))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: welcome,
+  parameters: [],
+  result: Content::Resource,
+  body: (record Content::Resource {name := (HologramCatalogue::welcomeName), title := (ctor Option.none [String]), icons := (ctor Option.none [(List Common::Icon)]), uri := (HologramCatalogue::welcomeUri), description := (ctor Option.some [String] (HologramCatalogue::welcomeDescription)), mimeType := (ctor Option.some [String] (HologramCatalogue::welcomeMime)), annotations := (ctor Option.none [Common::Annotations]), size := (ctor Option.none [Nat]), meta := (ctor Option.none [Json::JsonObject])}),
+  executable: true
+}
+
+definition{
+  name: ok,
+  parameters: [body : Methods::ResultBody],
+  result: (Result Methods::ResultBody Refusal::ProviderRefusal),
+  body: (ctor Result.ok [Methods::ResultBody, Refusal::ProviderRefusal] body),
+  executable: true
+}
+
+definition{
+  name: readWelcome,
+  parameters: [params : Methods::ReadResourceParams],
+  result: (Result Methods::ResultBody Refusal::ProviderRefusal),
+  body: (if (prim equal (project params uri) (HologramCatalogue::welcomeUri) : Bool) then (ok (ctor Methods::ResultBody.readResource (record Methods::ReadResourceResult {cache := (listCache), contents := (cons (ResourceFixture::textContents (HologramCatalogue::welcomeUri) (HologramCatalogue::welcomeMime) (HologramCatalogue::welcomeText)) (nil Content::ResourceContents))}))) else (ctor Result.error [Methods::ResultBody, Refusal::ProviderRefusal] (ctor Refusal::ProviderRefusal.resourceNotFound (project params uri)))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: noCursor,
+  parameters: [cursor : (Option String)],
+  result: (Option Refusal::ProviderRefusal),
+  body: (match cursor | Option.none => (ctor Option.none [Refusal::ProviderRefusal]) | Option.some given => (ctor Option.some [Refusal::ProviderRefusal] (ctor Refusal::ProviderRefusal.invalidCursor given))),
+  executable: true
+}
+
+definition{
+  name: answer,
+  parameters: [asked : StepServe::Asked],
+  result: (Result Methods::ResultBody Refusal::ProviderRefusal),
+  body: (match (project asked request)
+    | Methods::ClientRequest.toolsCall params => (Tools::answerCall (HologramCatalogue::hologramTools) (fun [asked] (given : Methods::CallToolParams) => (behave (project asked completed) given)) params)
+    | Methods::ClientRequest.toolsList params => (Tools::answerList (listCache) (HologramCatalogue::hologramTools) params)
+    | Methods::ClientRequest.resourcesList params => (match (noCursor (project params cursor)) | Option.some refused => (ctor Result.error [Methods::ResultBody, Refusal::ProviderRefusal] refused) | Option.none => (ok (ctor Methods::ResultBody.listResources (record Methods::ListResourcesResult {cache := (listCache), nextCursor := (ctor Option.none [String]), resources := (cons (welcome) (nil Content::Resource))}))))
+    | Methods::ClientRequest.resourcesTemplatesList params => (ok (ctor Methods::ResultBody.listResourceTemplates (record Methods::ListResourceTemplatesResult {cache := (listCache), nextCursor := (ctor Option.none [String]), resourceTemplates := (nil Content::ResourceTemplate)})))
+    | Methods::ClientRequest.resourcesRead params => (readWelcome params)
+    | Methods::ClientRequest.promptsList params => (match (noCursor (project params cursor)) | Option.some refused => (ctor Result.error [Methods::ResultBody, Refusal::ProviderRefusal] refused) | Option.none => (ok (ctor Methods::ResultBody.listPrompts (record Methods::ListPromptsResult {cache := (listCache), nextCursor := (ctor Option.none [String]), prompts := (HologramCatalogue::hologramPrompts)}))))
+    | Methods::ClientRequest.promptsGet params => (Extension::promptAnswer (promptOutcome (project asked completed) params))
+    | Methods::ClientRequest.serverDiscover params => (Fixture::fixtureAnswerWith (project asked host) (project asked request))
+    | Methods::ClientRequest.completionComplete params => (ctor Result.error [Methods::ResultBody, Refusal::ProviderRefusal] (ctor Refusal::ProviderRefusal.internal "completion is not offered"))
+    | Methods::ClientRequest.tasksGet params => (ctor Result.error [Methods::ResultBody, Refusal::ProviderRefusal] (ctor Refusal::ProviderRefusal.unknownTask (project params taskId)))
+    | Methods::ClientRequest.tasksUpdate params => (ctor Result.error [Methods::ResultBody, Refusal::ProviderRefusal] (ctor Refusal::ProviderRefusal.unknownTask (project params taskId)))
+    | Methods::ClientRequest.tasksCancel params => (ctor Result.error [Methods::ResultBody, Refusal::ProviderRefusal] (ctor Refusal::ProviderRefusal.unknownTask (project params taskId)))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: hologramRun,
+  parameters: [input : Bytes],
+  result: (List Nat),
+  body: (StepServe::serveStep (providerInfo) (ref answer) input),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true,
+  production: {effects: [allocation, overflow], targets: [rust-std]}
+}
+\end{semanticmodule}
+\end{lexlean}

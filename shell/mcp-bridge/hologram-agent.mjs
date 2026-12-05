@@ -33,7 +33,7 @@ const SHELL = new URL("../", import.meta.url);
 const FILE_MOST = 4 << 20;
 const BODY_MOST = 16 << 20;
 const CLASSES = ["read", "write", "network"];
-const PROMOTE = Object.freeze({ name: "promote", description: "Write the branch's changes into the folder this runtime was started in (the owner granted it with --promote). Gives each path changed.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { readOnlyHint: false, openWorldHint: false } });
+export const PROMOTE = Object.freeze({ name: "promote", description: "Write the branch's changes into the folder this runtime was started in (the owner granted it with --promote). Gives each path changed.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { readOnlyHint: false, openWorldHint: false } });
 export const INSTRUCTIONS = [
   "This server is Hologram, run by you on your own machine: a holospace over the folder it was started in. Read the resource hologram://welcome first.",
   "Its apps are Prism apps: LexLean models whose guarantees Lean's kernel proves. Before you write or change a model, get the prompt `prism`: the Prism skill of the prism-code release this runtime pins.",
@@ -137,8 +137,38 @@ export async function hologramRuntime({ dir, home, allow = "write", promote = fa
   };
 }
 
-/** MCP's Streamable HTTP on 127.0.0.1, with sessions; `handle` is mcpServe's. Gives the server. */
-export function serveHttp({ handle, port, origins = [], log = () => {} }) {
+/**
+ * The effects Hologram's provider in the UOR core asks for (mcp/src/Hologram.lex.tex): 1 calls a tool, whose payload
+ * is {"name", "arguments"} as JSON, and 2 reads a prompt by its name. Each outcome is one byte, 0 or 1 for an error,
+ * then the text the client is shown; the call itself goes to `call`, and so to the kernel words.
+ */
+export function coreEffects({ call, skill }) {
+  const dec = new TextDecoder(), enc = new TextEncoder();
+  const outcome = (failed, text) => { const b = enc.encode(text); const out = new Uint8Array(b.length + 1); out[0] = failed ? 1 : 0; out.set(b, 1); return out; };
+  return {
+    1: async (payload) => {
+      let asked; try { asked = JSON.parse(dec.decode(payload)); } catch { return outcome(true, "the call could not be read"); }
+      let out; try { out = await call(String(asked.name), asked.arguments ?? {}); } catch (e) { out = { answer: "refused", reason: String(e?.code ?? e?.message ?? e) }; }
+      const refusedByTool = out.answer === "ok" && out.result !== null && typeof out.result === "object" && typeof out.result.error === "string";
+      return outcome(out.answer !== "ok" || refusedByTool, out.answer === "ok" ? JSON.stringify(out.result) : `the holospace's kernel answered ${out.answer}${out.reason ? `: ${out.reason}` : ""}`);
+    },
+    2: async (payload) => {
+      const name = dec.decode(payload);
+      const { promptName } = await import("../mcp-serve.mjs");
+      const s = await skill().catch(() => null);
+      const found = Object.entries(s?.files ?? {}).find(([path]) => promptName(path) === name);
+      return found ? outcome(false, found[1]) : outcome(true, "");
+    },
+  };
+}
+
+/**
+ * MCP's Streamable HTTP on 127.0.0.1; `handle` is mcpServe's. With `core` (a coreHost answer), a request that is not
+ * part of an initialize session goes to the UOR core: MCP 2026-07-28, stateless, with the core's own checks of the
+ * Origin, the Host, the headers and the parameters. A client that opens with initialize keeps mcpServe's revisions
+ * (decision A8's shim). Gives the server.
+ */
+export function serveHttp({ handle, port, origins = [], log = () => {}, core = null }) {
   const sessions = new Set();
   const server = createServer(async (req, res) => {
     const answer = (status, body, headers = {}) => { res.writeHead(status, { "content-type": "application/json", ...headers }); res.end(body === null ? "" : JSON.stringify(body)); };
@@ -150,6 +180,8 @@ export function serveHttp({ handle, port, origins = [], log = () => {} }) {
     if (!hostOk || !originOk) { log(`refused a request from host ${host || "none"}, origin ${origin ?? "none"}`); return answer(403, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "this server answers only its own loopback address" } }); }
     if (new URL(req.url, "http://x").pathname !== "/mcp") return answer(404, null);
     const session = req.headers["mcp-session-id"];
+    const version = req.headers["mcp-protocol-version"];
+    if (core && !session && req.method === "POST" && version !== undefined && !["2025-11-25", "2025-06-18", "2025-03-26"].includes(version)) return core(req, res);
     if (req.method === "DELETE") { if (!session || !sessions.has(session)) return answer(404, null); sessions.delete(session); return answer(200, null); }
     if (req.method !== "POST") return answer(405, null, { allow: "POST, DELETE" });
     let size = 0; const chunks = [];
@@ -169,6 +201,15 @@ export function serveHttp({ handle, port, origins = [], log = () => {} }) {
   });
   server.listen(port, "127.0.0.1", () => log(`hologram-agent: MCP at http://127.0.0.1:${server.address().port}/mcp`));
   return server;
+}
+
+/** The pinned UOR core with Hologram's provider: its bytes held to the BLAKE3 label hologram-core.json names. */
+export async function openHologramCore({ dir = new URL("./", import.meta.url) } = {}) {
+  const pin = JSON.parse(await readFile(new URL("hologram-core.json", dir), "utf8"));
+  const bytes = new Uint8Array(await readFile(new URL(pin.wasm, dir)));
+  const { labelOf } = await import("../store.mjs");
+  if (labelOf(bytes) !== pin.blake3) throw Object.assign(new Error(`${pin.wasm} is not the core hologram-core.json pins`), { code: "core.pin" });
+  return (await import("../mcp-core.mjs")).openCore(bytes);
 }
 
 /** JSON-RPC over stdio, one message per line. */
@@ -200,7 +241,11 @@ async function main() {
   const handle = mcpServe({ name: "hologram-agent", instructions: INSTRUCTIONS, list: runtime.list, call: runtime.call, skill: runtime.skill, resources: [WELCOME] });
   serveStdio({ handle });
   const port = option("--http", null);
-  if (port !== null) serveHttp({ handle, port: Number(port), origins: argv.flatMap((a, i) => (a === "--origin" ? [argv[i + 1]] : [])), log });
+  // The UOR core (docs/AGENTS-MCP.md 8c), built from mcp/ and pinned beside this file by its label in hologram-core.json.
+  let core = null;
+  try { core = await openHologramCore(); } catch (e) { log(`hologram-agent: the UOR core is not served (${e.message}); MCP 2025 revisions only`); }
+  const coreAnswer = core ? (await import("./core-host.mjs")).coreHost(core, { log, effects: coreEffects(runtime) }) : null;
+  if (port !== null) serveHttp({ handle, port: Number(port), origins: argv.flatMap((a, i) => (a === "--origin" ? [argv[i + 1]] : [])), log, core: coreAnswer });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
