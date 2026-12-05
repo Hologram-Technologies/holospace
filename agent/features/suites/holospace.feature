@@ -208,6 +208,20 @@ Feature: holospace
     Then model/ids.toml names each of them for this claim, and none is unproved
     And requests that begin with door are answered by the agent kernel, by HolospaceDoor
 
+  @HK-94 @build
+  Scenario: An account without a passkey's verified assertion is an agent's and never a person's: an agent makes its own account and never unlocks; a person delegates to an agent only with their presence, never wider than their own grant and always with an end; revoking is never refused to the person or to the account itself
+    Given the model in app/src/HolospaceAccountProofs.lex.tex
+    When prism-code check proves its 18 theorems with Lean's kernel
+    Then model/ids.toml names each of them for this claim, and none is unproved
+    And requests that begin with account are answered by the agent kernel, by HolospaceAccount
+
+  @HK-95 @build
+  Scenario: A key is paired with a runtime only when it proved whose it is and was not removed: the runtime's own id at once, a delegate inside its delegation at once, another id's agent only on the person's fresh yes, and a stranger never
+    Given the model in app/src/HolospaceArriveProofs.lex.tex
+    When prism-code check proves its 12 theorems with Lean's kernel
+    Then model/ids.toml names each of them for this claim, and none is unproved
+    And requests that begin with arrive are answered by the agent kernel, by HolospaceArrive
+
   @CP-C1 @open
   Scenario: Tab next-edit completion: through a granted provider, and in the tab on a pinned local model (Qwen2.5-Coder-0.5B Q4_0, wllama 4.0.0) after a GPU canary; an 8-token completion measured at p50 75 ms on Chrome WebGPU, 95 ms on Chromium with four isolated threads, 391 ms on WebKit, about 1 s on Firefox CPU, against a 150 ms budget; AMD RDNA 3, Windows 11
     Given the Holospace shell's tests agent-local.browser.test.mjs, agent-phase2.browser.test.mjs, ide-extension.test.mjs

@@ -1,0 +1,999 @@
+\begin{lexlean}{HolospaceAccountProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{HolospaceAccount}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: accountBreaksInv001,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: ((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request signature) =? (HolospaceAccount::accountSignatureInvalid))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv001Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv001 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv001
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv002,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: ((((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActCreate))) && ((project request kind) =? (HolospaceAccount::accountKindPerson))) && ((project request presence) =? (HolospaceAccount::accountPresenceNone))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv002Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv002 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv002
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv003,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActUnlock))) && ((project request presence) =? (HolospaceAccount::accountPresenceNone))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv003Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv003 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv003
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv004,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActUnlock))) && ((project request kind) =? (HolospaceAccount::accountKindAgent))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv004Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv004 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv004
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv005,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActDelegate))) && ((project request kind) =? (HolospaceAccount::accountKindPerson))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv005Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv005 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv005
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv006,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActDelegate))) && ((project request grant) =? (HolospaceAccount::accountGrantWider))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv006Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv006 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv006
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv007,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActDelegate))) && ((project request grant) =? (HolospaceAccount::accountGrantNone))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv007Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv007 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv007
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv008,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActDelegate))) && ((project request expiry) =? (HolospaceAccount::accountExpiryExpired))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv008Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv008 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv008
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv009,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActDelegate))) && ((project request expiry) =? (HolospaceAccount::accountExpiryNone))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv009Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv009 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv009
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv010,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActDelegate))) && ((project request presence) =? (HolospaceAccount::accountPresenceNone))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv010Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv010 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv010
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv011,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActDelegate))) && ((project request by) =? (HolospaceAccount::accountBySelf))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv011Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv011 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv011
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv012,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActDelegate))) && ((project request by) =? (HolospaceAccount::accountByOther))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv012Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv012 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv012
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv013,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActCreate))) && ((project request by) =? (HolospaceAccount::accountByOwner))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv013Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv013 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv013
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv014,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActCreate))) && ((project request by) =? (HolospaceAccount::accountByOther))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv014Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv014 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv014
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv015,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActRevoke))) && ((project request by) =? (HolospaceAccount::accountByOther))) && ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo)))
+}
+
+theorem{
+  name: accountInv015Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv015 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv015
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv016,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: ((((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActRevoke))) && ((project request signature) =? (HolospaceAccount::accountSignatureValid))) && ((project request by) =? (HolospaceAccount::accountByOwner))) && (not ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo))))
+}
+
+theorem{
+  name: accountInv016Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv016 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv016
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv017,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: ((((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActRevoke))) && ((project request signature) =? (HolospaceAccount::accountSignatureValid))) && ((project request by) =? (HolospaceAccount::accountBySelf))) && (not ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo))))
+}
+
+theorem{
+  name: accountInv017Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv017 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv017
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountBreaksInv018,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  result: Bool,
+  body: (((((((((((((project request act) <? 4) && ((project request kind) <? 2)) && ((project request presence) <? 2)) && ((project request signature) <? 2)) && ((project request by) <? 3)) && ((project request grant) <? 3)) && ((project request expiry) <? 3)) && ((project request act) =? (HolospaceAccount::accountActCreate))) && ((project request kind) =? (HolospaceAccount::accountKindAgent))) && ((project request signature) =? (HolospaceAccount::accountSignatureValid))) && ((project request by) =? (HolospaceAccount::accountBySelf))) && (not ((HolospaceAccount::accountJudge request) =? (HolospaceAccount::accountAnswerGo))))
+}
+
+theorem{
+  name: accountInv018Holds,
+  parameters: [request : HolospaceAccount::AccountRequest],
+  statement: ((accountBreaksInv018 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceAccount::accountActCreate,
+      HolospaceAccount::accountActDelegate,
+      HolospaceAccount::accountActRevoke,
+      HolospaceAccount::accountActUnlock,
+      HolospaceAccount::accountAnswerGo,
+      HolospaceAccount::accountAnswerRefuse,
+      HolospaceAccount::accountByOther,
+      HolospaceAccount::accountByOwner,
+      HolospaceAccount::accountBySelf,
+      HolospaceAccount::accountExpiryExpired,
+      HolospaceAccount::accountExpiryLive,
+      HolospaceAccount::accountExpiryNone,
+      HolospaceAccount::accountGrantNone,
+      HolospaceAccount::accountGrantSubset,
+      HolospaceAccount::accountGrantWider,
+      HolospaceAccount::accountJudge,
+      HolospaceAccount::accountKindAgent,
+      HolospaceAccount::accountKindPerson,
+      HolospaceAccount::accountPresenceNone,
+      HolospaceAccount::accountPresenceVerified,
+      HolospaceAccount::accountRule1,
+      HolospaceAccount::accountRule10,
+      HolospaceAccount::accountRule11,
+      HolospaceAccount::accountRule12,
+      HolospaceAccount::accountRule13,
+      HolospaceAccount::accountRule14,
+      HolospaceAccount::accountRule2,
+      HolospaceAccount::accountRule3,
+      HolospaceAccount::accountRule4,
+      HolospaceAccount::accountRule5,
+      HolospaceAccount::accountRule6,
+      HolospaceAccount::accountRule7,
+      HolospaceAccount::accountRule8,
+      HolospaceAccount::accountRule9,
+      HolospaceAccount::accountSignatureInvalid,
+      HolospaceAccount::accountSignatureValid,
+      accountBreaksInv018
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+\end{semanticmodule}
+\end{lexlean}

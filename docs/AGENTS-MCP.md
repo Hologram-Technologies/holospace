@@ -29,7 +29,7 @@ A public endpoint that holds agents' work would break all three. A local one kee
 | A3 | The address | No public MCP address. `gethologram.ai` serves a static discovery file. The endpoint is stdio, and `http://127.0.0.1:<port>/mcp` for clients that speak HTTP. | The site is GitHub Pages and cannot answer a POST. PP2019. |
 | A4 | Self-sovereign agent accounts | Allowed, for the agent's own holospaces. Acting in a person's holospace needs that person's delegation or their yes. | The agent's runtime is its own machine. Forbidding an account there protects nobody. |
 | A5 | Default limits | None on the agent's own machine beyond the kernel words. A delegation carries a scope, an effect class (default read) and an expiry of at most 8 days. What is shared keeps the limits it has: the relay's admission budget, a person's yes. | A limit protects a shared thing. With no hosted service there is one shared thing, the relay, and stitch already budgets it. Sybil accounts cost only their maker. |
-| A6 | May Q spend the runtime owner's model budget on an arriving agent? | No. In its own runtime an agent grants Q a model with its own key. In a person's tab, Q answers an agent with a model only on the person's yes for that task. The welcome needs no model. | D7 already says no AI before a grant. |
+| A6 | May Q spend the runtime owner's model budget on an arriving agent? | Q serves an agent as it serves a person, on the model granted in that runtime. In an agent's own runtime that is the agent's key. In a person's runtime it is the person's grant, used for an agent only when the person turned on serving agents (one setting, off until they do) or said yes to that agent. The welcome needs no model. Revised 2026-12-05 after the owner's words on Q (section 6). | D7 already says no AI before a grant; the owner asked that Q meet agents as it meets people. |
 | A7 | Changes to Prism ID in `afflom/stitch` | None planned. A software-protected device, the `delegate` role, scopes and revocation exist. If Phase 1 finds a gap, it is an issue upstream and the owner lands it. | Least dependency. |
 | A8 | MCP revision and `initialize` (closes D19) | The core answers 2026-07-28. The host also answers `initialize` for 2025-11-25, 2025-06-18 and 2025-03-26, as `shell/mcp-bridge/bridge.mjs` does today. The shim is the host's, never the core's, and goes when measured clients no longer need it. | The core is pinned byte for byte. Clients in use still send `initialize`. |
 | A9 | Names | Command and package: `hologram-agent` (VERIFY: the npm name is free). Words: `account` and `arrive`. In the shell an account without a passkey is shown as "Agent", one with it as "Person". | One name per thing, as `prism-code` is. |
@@ -120,16 +120,25 @@ Tools are not renamed: a skill written for `npx prism-code` or for lexlean-mcp d
 | `account` (status, create, accept a delegation, revoke) | tool | write | `account` |
 | `space` (list, open, new, share) | tool | write; share is network | `start`, `tool`, `peer` |
 | `preview` (serve the built app, fetch one request from it) | tool | write | `serve`, `tool` |
-| `agent.ask` (a message to Q, or to another agent present) | tool | write | `tool`, `taint` |
+| `agent.ask` (a message to Q: Q writes and edits the LexLean model on its branch and answers with the diff, diagnostics and verdict) | tool | write | `tool`, `taint`, then Q's own words |
 | files, diagnostics, the tree, build and check reports | resources, by κ | read | `tool`, `context` |
 
 The terminal is `run_command`; Q on a goal is `agent.run`; handing work over is `agent.delegate`. Budget: at most 48 tools, and the list's size in tokens is measured and reported.
 
 ## 6. Q as host
 
-The floor is `hologram://welcome`: what Hologram is, the rules an agent writes under, the five calls that make a first app, and how to get a delegation. It costs no model call, so it always works.
+The owner's words, 2026-12-05: "MCP must enable to seamlessly write and edit lexlean models via Q", and "Q is the canonical hologram native agent that can seamlessly connect with other external agents via MCP as it connects with human users".
 
-Above the floor, Q answers through `agent.ask` when a model is granted (A6). Q gains nothing by hosting: `source`, `door`, `tool`, `taint`, `instruct` bind it as with a person. Coordination uses what exists: the inbox, capsules, branches and checkpoints by κ.
+So Q is the one door for an agent, as for a person. An outside agent says what it wants in words, through `agent.ask`; Q does it with the same loop it runs for a person: it reads the project, writes or edits `.lex.tex` modules on its branch, runs `lexlean_check` after each edit and `prism.check` when the model is whole, and answers with the diff, the diagnostics and the verdict, each named by κ. The agent never needs to know LexLean's forms to get a correct model; it can still call the file and Prism tools itself, under the same rules, when it does.
+
+What that means for the surface:
+- `agent.ask` (a message, optionally a project) returns Q's answer and what Q changed: the branch checkpoint, the files changed, the last check verdict. `agent.run` stays for a goal run to the end.
+- The conversation is kept: each agent has its own Q session and branch, named by the agent's account, so a second message continues the first, as a person's chat does.
+- Q's answer is the same object a person's chat panel renders. Nothing is written twice for agents.
+
+The floor is `hologram://welcome`: what Hologram is, the rules an agent writes under, the five calls that make a first app, and how to get a delegation. It costs no model call, so it always works. Above it, Q answers on the model A6 allows.
+
+Q gains nothing by hosting: `source`, `door`, `tool`, `taint`, `instruct` bind it as with a person. An agent's text taints Q's session as a web page would, so Q never reaches the network or a secret on an agent's say-so. Coordination uses what exists: the inbox, capsules, branches and checkpoints by κ.
 
 ## 7. The IDE without a screen
 
@@ -141,13 +150,34 @@ Open: version control beyond checkpoints, and a debugger, are not in the table. 
 
 As the brief's section 5, with these changes from the decisions: Phase 2 builds no gateway; Phase 5's run starts from the site's discovery file and one command, and is run with two agent programs.
 
-Next step: Phase 1, the `account` and `arrive` words and the agent account, as one pull request that moves `shell/kernels/kernel.json` once.
+## 8a. Phase 1 progress (2026-12-05)
+
+Built on branch `claude/agents-account-words`.
+
+- The words. `account` (HK-94) and `arrive` (HK-95) are rule tables in `tools/kernel-words/agent_specs.py`, written to `shell/test/specs/account.json` and `arrive.json` after every guarantee was checked on every request (864 and 96 requests). `agent_kernel.py` rendered them into `agent/app/src/HolospaceAccount*.lex.tex` and `HolospaceArrive*.lex.tex`; `kgen.py` is unchanged. `account` has 14 rules and 18 theorems, `arrive` 9 rules and 12 theorems. HK-93 is left to PR 85, which claims it.
+- The kernel. `npx prism-code@0.11.14 build` and `verify` in `agent/` pass: 65 modules, 243 of 243 theorems proved by Lean's kernel, 432 of 432 acceptance vectors, identities verified.
+- Planted defects, each in a copy of `agent/`, checked with the same prism-code:
+
+| Defect | Refused by |
+|---|---|
+| `account` REQ-005 answers go: a person's account or unlock without presence | `prism-code check` exit 1: 12 theorems unproved (`accountInv002Holds`, 003, 005 to 010 among them), `contract.theorem-unproved` |
+| `arrive` REQ-006 answers pair: a delegate paired beyond its scope | `prism-code check` exit 1: `arriveInv008Holds` unproved |
+
+  Both are also refused before Lean by `agent_specs.py`, which checks every guarantee on every request before it writes a table. Some of the account theorems the defect leaves true are unproved too: the prover's search is incomplete, as `docs/NET-KERNEL.md` already records for `peer`.
+- The body. `shell/agent-account.mjs`: an agent account (`createAgentAccount`, a Prism ID with a software key and no passkey); a person's delegation (`delegateTo`: Prism ID's delegate bind, scoped to `hologram/arrive/1`, plus `hologram/delegate/1`, an action the person signs and approves with their passkey, naming the device, class, tools and end); the runtime's side of arriving (`arrival`); and `revokeAgent`. `shell/agent-mcp.mjs` puts a key that shows an account to `arrive`; a key that shows none is the person's to pair, as before. A pairing made for a delegation ends with it: the bridge word then hears a revoked session. `shell/mcp-bridge/bridge.mjs` can show an account with its key.
+- Until the pinned agent kernel carries the words, the shell reads the same rules from `ACCOUNT` and `ARRIVE`, held equal to the specs, as `door.mjs` does. The pin follows the release (`shell-pin` workflow); the words join `test/helpers.mjs` `SPECS`, and so `kernels.test.mjs`, in that pin's pull request.
+- Tests. `shell/test/agent-account.test.mjs`, 11 tests: the tables equal the specs, every case of every guarantee, an agent's account with no passkey and no unlock, a delegation refused for each of seven defects (no approval, approval without user verification, another key's approval, wider than the person, no class, ended, longer than 8 days), arriving for the owner, a delegate, another id's agent and a stranger, a replayed or misdirected proof, revocation, an ended delegation, and the bridge end to end: a delegated agent works with no press, inside its tools and class, writes only LexLean on its branch, and is refused once its delegation ends.
+- Shown here, not in a browser: nothing in Phase 1 runs in a page yet. The person's side (offering a delegation from the shell's UI) is Phase 3's.
+
+Not done in Phase 1: Prism ID's delegate bind has no end of its own, so the end lives in the signed delegation and the pairing, not in the id's log; a verifier that reads only the log sees a delegate until it is revoked. That is a gap to raise with `afflom/stitch` (A7), not a change made here.
+
+Next step: Phase 2, the endpoint: `hologram-agent` with the UOR MCP core in front of the runtime.
 
 ## 9. Not verified
 
 1. The UOR core builds for wasm32, and its speed there.
 2. The whole shell runs under Node: the toolchain, processes, previews and the IDE's services. Only the agent modules are shown to.
-3. `hologram-agent` is free on npm.
+3. (Settled 2026-12-05: `hologram-agent` is not taken on npm.)
 4. stitch's `delegate` role carries an expiry. If it does not, the expiry is the delegation capsule's (`delegate`, HK-34), not the bind's.
 5. The `taint` word has an event for another agent's message; if not, one value is added.
 6. Which agent programs still send `initialize`.

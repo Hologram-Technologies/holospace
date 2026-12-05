@@ -236,6 +236,20 @@ statement = "A change that can be undone goes ahead at once; one that cannot wai
 theorems = ["HolospaceDoorProofs.doorInv001Holds", "HolospaceDoorProofs.doorInv002Holds", "HolospaceDoorProofs.doorInv003Holds", "HolospaceDoorProofs.doorInv004Holds", "HolospaceDoorProofs.doorInv005Holds", "HolospaceDoorProofs.doorInv006Holds"]
 
 [[id]]
+id = "HK-94"
+level = "build"
+suite = "holospace"
+statement = "An account without a passkey's verified assertion is an agent's and never a person's: an agent makes its own account and never unlocks; a person delegates to an agent only with their presence, never wider than their own grant and always with an end; revoking is never refused to the person or to the account itself"
+theorems = ["HolospaceAccountProofs.accountInv001Holds", "HolospaceAccountProofs.accountInv002Holds", "HolospaceAccountProofs.accountInv003Holds", "HolospaceAccountProofs.accountInv004Holds", "HolospaceAccountProofs.accountInv005Holds", "HolospaceAccountProofs.accountInv006Holds", "HolospaceAccountProofs.accountInv007Holds", "HolospaceAccountProofs.accountInv008Holds", "HolospaceAccountProofs.accountInv009Holds", "HolospaceAccountProofs.accountInv010Holds", "HolospaceAccountProofs.accountInv011Holds", "HolospaceAccountProofs.accountInv012Holds", "HolospaceAccountProofs.accountInv013Holds", "HolospaceAccountProofs.accountInv014Holds", "HolospaceAccountProofs.accountInv015Holds", "HolospaceAccountProofs.accountInv016Holds", "HolospaceAccountProofs.accountInv017Holds", "HolospaceAccountProofs.accountInv018Holds"]
+
+[[id]]
+id = "HK-95"
+level = "build"
+suite = "holospace"
+statement = "A key is paired with a runtime only when it proved whose it is and was not removed: the runtime's own id at once, a delegate inside its delegation at once, another id's agent only on the person's fresh yes, and a stranger never"
+theorems = ["HolospaceArriveProofs.arriveInv001Holds", "HolospaceArriveProofs.arriveInv002Holds", "HolospaceArriveProofs.arriveInv003Holds", "HolospaceArriveProofs.arriveInv004Holds", "HolospaceArriveProofs.arriveInv005Holds", "HolospaceArriveProofs.arriveInv006Holds", "HolospaceArriveProofs.arriveInv007Holds", "HolospaceArriveProofs.arriveInv008Holds", "HolospaceArriveProofs.arriveInv009Holds", "HolospaceArriveProofs.arriveInv010Holds", "HolospaceArriveProofs.arriveInv011Holds", "HolospaceArriveProofs.arriveInv012Holds"]
+
+[[id]]
 id = "CP-C1"
 level = "open"
 suite = "holospace"

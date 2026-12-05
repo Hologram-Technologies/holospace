@@ -8,7 +8,7 @@ import json, pathlib, re, sys
 from kgen import K, hexb
 from cover_word import covering
 
-WORDS = ["egress", "secret", "model", "context", "tool", "bridge", "apply", "memo", "toolchain", "hunk", "ghost", "instruct", "exec", "taint", "index", "claim", "remember", "weights", "review", "policy", "delegate", "ingest", "extract", "ground", "cite", "publish", "curate", "source", "door"]
+WORDS = ["egress", "secret", "model", "context", "tool", "bridge", "apply", "memo", "toolchain", "hunk", "ghost", "instruct", "exec", "taint", "index", "claim", "remember", "weights", "review", "policy", "delegate", "ingest", "extract", "ground", "cite", "publish", "curate", "source", "door", "account", "arrive"]
 PREFIX = "PrismHolospaceAgentKernel"
 # The gap table's rows (docs/CURSOR-PARITY.md section 5) at the level each has: open, measured and reported, never
 # asserted. Each names the tests that measure it (shell/test/) and, where there is one, the number, with its engine.

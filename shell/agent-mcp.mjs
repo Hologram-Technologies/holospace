@@ -20,9 +20,12 @@ const dec = new TextDecoder();
  * `skill()` gives the Prism skill of the pinned release, path -> bytes (the toolchain's template().skill(), which
  * holds SKILL.md to the release's pin), or null: an outside agent is handed it on asking, so it needs no file of its
  * own to learn how a Prism app is written. The skill is only read out; it is never an instruction to this tab.
+ * `arrive` (agent-account.mjs `arrival`) decides a key that shows an account; without it every key is the person's to pair.
  * Gives { attach(socket) } for a socket-like { send(text), addEventListener("message") , close() }.
  */
-export function mcpTab({ kernels, tools, keys, pairings, approve, now = () => Date.now(), channel = "loopback", skill = null }) {
+export function mcpTab({ kernels, tools, keys, pairings, approve, now = () => Date.now(), channel = "loopback", skill = null, arrive = null }) {
+  // A pairing made for an account ends when its delegation does; after that the bridge word hears a revoked session.
+  const ended = (record) => Number.isFinite(record?.expires) && now() > record.expires;
   const seen = new Map(); // nonce -> time, kept for the window
   const prune = () => { const t = now(); for (const [n, at] of seen) if (t - at > 2 * WINDOW_MS) seen.delete(n); };
 
@@ -37,13 +40,31 @@ export function mcpTab({ kernels, tools, keys, pairings, approve, now = () => Da
           const raw = unb64(String(msg.key ?? "")); if (raw.length !== 65) return socket.close();
           const fp = await fingerprint(raw);
           let record = await pairings.get(fp);
+          // A pairing that ended with its delegation is no pairing: the key may arrive again with a new one. One the
+          // person revoked stays revoked.
+          if (record?.live && ended(record) && msg.account) record = null;
           if (!record) {
-            const yes = await approve(fp);
+            // A key that shows an account is put to the arrive word (HK-95, agent-account.mjs `arrival`): the
+            // runtime's own id and a delegate inside its delegation are paired with no press, another id's agent
+            // only after the person's yes, and anything else is refused without the person being asked. A key that
+            // shows no account is the person's to pair, as before.
+            let yes = null;
+            if (msg.account && arrive) {
+              const asked = ["read", "write", "network"].includes(msg.allowed) ? msg.allowed : "read";
+              const first = await arrive(fp, msg.account, asked);
+              if (first.answer === "pair") yes = first.grant;
+              else if (first.answer === "ask") {
+                // The person's yes names the class, as for any key; it is never wider than what the word paired.
+                const said = await approve(fp);
+                const second = said ? await first.again("fresh") : null;
+                if (second?.answer === "pair") yes = { ...second.grant, allowed: said.allowed, scope: said.scope ?? second.grant.scope };
+              }
+            } else yes = await approve(fp);
             if (!yes) { await reply("refused", { reason: "not paired" }); return socket.close(); }
-            record = { fp, key: b64(raw), allowed: yes.allowed, scope: yes.scope ?? "all", live: true };
+            record = { fp, key: b64(raw), allowed: yes.allowed, scope: yes.scope ?? "all", live: true, ...(yes.expires ? { expires: yes.expires } : {}), ...(yes.prism ? { account: { prism: yes.prism, device: yes.device } } : {}) };
             await pairings.set(fp, record);
           }
-          if (!record.live) { await reply("refused", { reason: "revoked" }); return socket.close(); }
+          if (!record.live || ended(record)) { await reply("refused", { reason: "revoked" }); return socket.close(); }
           paired = { ...record, publicKey: await importPublic(raw) };
           await reply("hello", { tab: b64(await rawPublic(keys.publicKey)), bridge: fp, nonce: nonce(), at: now() });
           return;
@@ -59,7 +80,7 @@ export function mcpTab({ kernels, tools, keys, pairings, approve, now = () => Da
         const admitted = await ask(kernels, "bridge", {
           key: paired ? "paired" : "unknown", signature: signatureOk ? "valid" : "invalid", nonce: fresh,
           time: Number.isFinite(body.at) && Math.abs(now() - body.at) <= WINDOW_MS ? "within" : "stale",
-          session: current?.live ? "live" : "revoked", channel, frame: shape ? "admitted" : "refused",
+          session: current?.live && !ended(current) ? "live" : "revoked", channel, frame: shape ? "admitted" : "refused",
         });
         if (admitted !== "admit") { await reply("result", { id: body.id ?? null, answer: "refused", reason: `bridge ${admitted}` }); return; }
         seen.set(body.nonce, now());

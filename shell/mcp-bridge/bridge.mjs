@@ -83,8 +83,9 @@ function send(socket, data, op) {
 /**
  * The bridge's core, without stdio or a port, for tests: `tab` is the connected tab's socket ({ send }); `handleMcp`
  * answers one JSON-RPC message. Gives { onTabText, handleMcp, fingerprint }.
+ * `account`, when the bridge's key belongs to an agent account, is what it shows the tab with its key.
  */
-export async function bridgeCore({ keys, log = () => {}, now = () => Date.now() }) {
+export async function bridgeCore({ keys, log = () => {}, now = () => Date.now(), account = null }) {
   const fp = await fingerprint(await rawPublic(keys.publicKey));
   let tab = null, tabKey = null, waiting = new Map(), next = 1;
   const ready = { resolve: null }; let readyP = new Promise((r) => { ready.resolve = r; });
@@ -92,7 +93,10 @@ export async function bridgeCore({ keys, log = () => {}, now = () => Date.now() 
 
   async function attachTab(socket) {
     tab = socket; tabKey = null;
-    socket.send(JSON.stringify({ t: "key", key: b64(await rawPublic(keys.publicKey)) }));
+    // With an account (agent-account.mjs): `account(fp)` gives { proof, records?, delegation?, allowed? }, the
+    // account's proof that names this key, and the class it asks for. The tab's arrive word decides the pairing.
+    const shown = account ? await account(fp) : null;
+    socket.send(JSON.stringify({ t: "key", key: b64(await rawPublic(keys.publicKey)), ...(shown ? { account: { proof: shown.proof, records: shown.records, delegation: shown.delegation }, allowed: shown.allowed } : {}) }));
   }
   async function onTabText(text) {
     let msg; try { msg = JSON.parse(text); } catch { return; }

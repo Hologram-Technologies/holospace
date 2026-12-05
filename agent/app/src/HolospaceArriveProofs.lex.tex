@@ -1,0 +1,549 @@
+\begin{lexlean}{HolospaceArriveProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{HolospaceArrive}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: arriveBreaksInv001,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: ((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request proof) =? (HolospaceArrive::arriveProofInvalid))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerPair)))
+}
+
+theorem{
+  name: arriveInv001Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv001 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv001
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv002,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: ((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request proof) =? (HolospaceArrive::arriveProofNone))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerPair)))
+}
+
+theorem{
+  name: arriveInv002Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv002 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv002
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv003,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: ((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request proof) =? (HolospaceArrive::arriveProofInvalid))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerAsk)))
+}
+
+theorem{
+  name: arriveInv003Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv003 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv003
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv004,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: ((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request proof) =? (HolospaceArrive::arriveProofNone))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerAsk)))
+}
+
+theorem{
+  name: arriveInv004Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv004 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv004
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv005,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: ((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request revoked) =? (HolospaceArrive::arriveRevokedYes))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerPair)))
+}
+
+theorem{
+  name: arriveInv005Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv005 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv005
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv006,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: ((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request party) =? (HolospaceArrive::arrivePartyStranger))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerPair)))
+}
+
+theorem{
+  name: arriveInv006Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv006 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv006
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv007,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: ((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request party) =? (HolospaceArrive::arrivePartyStranger))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerAsk)))
+}
+
+theorem{
+  name: arriveInv007Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv007 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv007
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv008,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: (((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request party) =? (HolospaceArrive::arrivePartyDelegate))) && ((project request scope) =? (HolospaceArrive::arriveScopeBeyond))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerPair)))
+}
+
+theorem{
+  name: arriveInv008Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv008 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv008
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv009,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: (((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request party) =? (HolospaceArrive::arrivePartyAgent))) && ((project request consent) =? (HolospaceArrive::arriveConsentNone))) && ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerPair)))
+}
+
+theorem{
+  name: arriveInv009Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv009 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv009
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv010,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: ((((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request party) =? (HolospaceArrive::arrivePartyOwner))) && ((project request proof) =? (HolospaceArrive::arriveProofValid))) && ((project request revoked) =? (HolospaceArrive::arriveRevokedNo))) && (not ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerPair))))
+}
+
+theorem{
+  name: arriveInv010Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv010 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv010
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv011,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: (((((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request party) =? (HolospaceArrive::arrivePartyDelegate))) && ((project request proof) =? (HolospaceArrive::arriveProofValid))) && ((project request revoked) =? (HolospaceArrive::arriveRevokedNo))) && ((project request scope) =? (HolospaceArrive::arriveScopeWithin))) && (not ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerPair))))
+}
+
+theorem{
+  name: arriveInv011Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv011 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv011
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveBreaksInv012,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  result: Bool,
+  body: (((((((((((project request party) <? 4) && ((project request proof) <? 3)) && ((project request revoked) <? 2)) && ((project request scope) <? 2)) && ((project request consent) <? 2)) && ((project request party) =? (HolospaceArrive::arrivePartyAgent))) && ((project request proof) =? (HolospaceArrive::arriveProofValid))) && ((project request revoked) =? (HolospaceArrive::arriveRevokedNo))) && ((project request consent) =? (HolospaceArrive::arriveConsentNone))) && (not ((HolospaceArrive::arriveJudge request) =? (HolospaceArrive::arriveAnswerAsk))))
+}
+
+theorem{
+  name: arriveInv012Holds,
+  parameters: [request : HolospaceArrive::ArriveRequest],
+  statement: ((arriveBreaksInv012 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceArrive::arriveAnswerAsk,
+      HolospaceArrive::arriveAnswerPair,
+      HolospaceArrive::arriveAnswerRefuse,
+      HolospaceArrive::arriveConsentFresh,
+      HolospaceArrive::arriveConsentNone,
+      HolospaceArrive::arriveJudge,
+      HolospaceArrive::arrivePartyAgent,
+      HolospaceArrive::arrivePartyDelegate,
+      HolospaceArrive::arrivePartyOwner,
+      HolospaceArrive::arrivePartyStranger,
+      HolospaceArrive::arriveProofInvalid,
+      HolospaceArrive::arriveProofNone,
+      HolospaceArrive::arriveProofValid,
+      HolospaceArrive::arriveRevokedNo,
+      HolospaceArrive::arriveRevokedYes,
+      HolospaceArrive::arriveRule1,
+      HolospaceArrive::arriveRule2,
+      HolospaceArrive::arriveRule3,
+      HolospaceArrive::arriveRule4,
+      HolospaceArrive::arriveRule5,
+      HolospaceArrive::arriveRule6,
+      HolospaceArrive::arriveRule7,
+      HolospaceArrive::arriveRule8,
+      HolospaceArrive::arriveRule9,
+      HolospaceArrive::arriveScopeBeyond,
+      HolospaceArrive::arriveScopeWithin,
+      arriveBreaksInv012
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+\end{semanticmodule}
+\end{lexlean}

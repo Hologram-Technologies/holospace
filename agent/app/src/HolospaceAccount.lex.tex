@@ -1,0 +1,339 @@
+\begin{lexlean}{HolospaceAccount}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.Bytes}
+\importmodule{Foundation.View.Text.V1.Model}
+\title{Text application model}
+\begin{semanticmodule}
+definition{name: accountActCreate, parameters: [], result: Nat, body: 0}
+
+definition{name: accountActDelegate, parameters: [], result: Nat, body: 1}
+
+definition{name: accountActUnlock, parameters: [], result: Nat, body: 2}
+
+definition{name: accountActRevoke, parameters: [], result: Nat, body: 3}
+
+definition{name: accountKindPerson, parameters: [], result: Nat, body: 0}
+
+definition{name: accountKindAgent, parameters: [], result: Nat, body: 1}
+
+definition{name: accountPresenceVerified, parameters: [], result: Nat, body: 0}
+
+definition{name: accountPresenceNone, parameters: [], result: Nat, body: 1}
+
+definition{name: accountSignatureValid, parameters: [], result: Nat, body: 0}
+
+definition{name: accountSignatureInvalid, parameters: [], result: Nat, body: 1}
+
+definition{name: accountBySelf, parameters: [], result: Nat, body: 0}
+
+definition{name: accountByOwner, parameters: [], result: Nat, body: 1}
+
+definition{name: accountByOther, parameters: [], result: Nat, body: 2}
+
+definition{name: accountGrantSubset, parameters: [], result: Nat, body: 0}
+
+definition{name: accountGrantWider, parameters: [], result: Nat, body: 1}
+
+definition{name: accountGrantNone, parameters: [], result: Nat, body: 2}
+
+definition{name: accountExpiryLive, parameters: [], result: Nat, body: 0}
+
+definition{name: accountExpiryExpired, parameters: [], result: Nat, body: 1}
+
+definition{name: accountExpiryNone, parameters: [], result: Nat, body: 2}
+
+definition{name: accountAnswerGo, parameters: [], result: Nat, body: 0}
+
+definition{name: accountAnswerRefuse, parameters: [], result: Nat, body: 1}
+
+structure{
+  name: AccountRequest,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: act, type: Nat},
+    {name: kind, type: Nat},
+    {name: presence, type: Nat},
+    {name: signature, type: Nat},
+    {name: by, type: Nat},
+    {name: grant, type: Nat},
+    {name: expiry, type: Nat}
+  ]
+}
+
+definition{
+  name: accountByteAt,
+  parameters: [s : Bytes, i : Nat],
+  result: (Option Nat),
+  body: (match (prim index s i : (Option UInt8))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some b => (ctor Option.some [Nat] (prim to_nat b : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountParseAct,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x637265617465 : Bool) then (ctor Option.some [Nat] (accountActCreate)) else (if (prim equal value 0x64656c6567617465 : Bool) then (ctor Option.some [Nat] (accountActDelegate)) else (if (prim equal value 0x756e6c6f636b : Bool) then (ctor Option.some [Nat] (accountActUnlock)) else (if (prim equal value 0x7265766f6b65 : Bool) then (ctor Option.some [Nat] (accountActRevoke)) else (ctor Option.none [Nat])))))
+}
+
+definition{
+  name: accountParseKind,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x706572736f6e : Bool) then (ctor Option.some [Nat] (accountKindPerson)) else (if (prim equal value 0x6167656e74 : Bool) then (ctor Option.some [Nat] (accountKindAgent)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: accountParsePresence,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x7665726966696564 : Bool) then (ctor Option.some [Nat] (accountPresenceVerified)) else (if (prim equal value 0x6e6f6e65 : Bool) then (ctor Option.some [Nat] (accountPresenceNone)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: accountParseSignature,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x76616c6964 : Bool) then (ctor Option.some [Nat] (accountSignatureValid)) else (if (prim equal value 0x696e76616c6964 : Bool) then (ctor Option.some [Nat] (accountSignatureInvalid)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: accountParseBy,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x73656c66 : Bool) then (ctor Option.some [Nat] (accountBySelf)) else (if (prim equal value 0x6f776e6572 : Bool) then (ctor Option.some [Nat] (accountByOwner)) else (if (prim equal value 0x6f74686572 : Bool) then (ctor Option.some [Nat] (accountByOther)) else (ctor Option.none [Nat]))))
+}
+
+definition{
+  name: accountParseGrant,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x737562736574 : Bool) then (ctor Option.some [Nat] (accountGrantSubset)) else (if (prim equal value 0x7769646572 : Bool) then (ctor Option.some [Nat] (accountGrantWider)) else (if (prim equal value 0x6e6f6e65 : Bool) then (ctor Option.some [Nat] (accountGrantNone)) else (ctor Option.none [Nat]))))
+}
+
+definition{
+  name: accountParseExpiry,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6c697665 : Bool) then (ctor Option.some [Nat] (accountExpiryLive)) else (if (prim equal value 0x65787069726564 : Bool) then (ctor Option.some [Nat] (accountExpiryExpired)) else (if (prim equal value 0x6e6f6e65 : Bool) then (ctor Option.some [Nat] (accountExpiryNone)) else (ctor Option.none [Nat]))))
+}
+
+definition{
+  name: accountSliceOf,
+  parameters: [s : Bytes, start : Nat, count : Nat],
+  result: Bytes,
+  body: (match (prim slice s start count : (Option Bytes))
+    | Option.none => 0x
+    | Option.some part => part)
+}
+
+definition{
+  name: accountFieldEnd,
+  parameters: [s : Bytes, i : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => i
+    | Nat.succ rest => (match (accountByteAt s i)
+      | Option.none => i
+      | Option.some d => (if (d =? 32) then i else (accountFieldEnd s (i + 1) rest)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: accountDecodeField7,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat, v5 : Nat, v6 : Nat],
+  result: (Option AccountRequest),
+  body: (let e : Nat := (accountFieldEnd s start (Foundation.Bytes::byteLength s)); (match (accountParseExpiry (accountSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [AccountRequest])
+    | Option.some v7 => (if (e =? (Foundation.Bytes::byteLength s)) then (ctor Option.some [AccountRequest] (record AccountRequest {act := v1, kind := v2, presence := v3, signature := v4, by := v5, grant := v6, expiry := v7})) else (ctor Option.none [AccountRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountDecodeField6,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat, v5 : Nat],
+  result: (Option AccountRequest),
+  body: (let e : Nat := (accountFieldEnd s start (Foundation.Bytes::byteLength s)); (match (accountParseGrant (accountSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [AccountRequest])
+    | Option.some v6 => (if (e <? (Foundation.Bytes::byteLength s)) then (accountDecodeField7 s (e + 1) v1 v2 v3 v4 v5 v6) else (ctor Option.none [AccountRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountDecodeField5,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat],
+  result: (Option AccountRequest),
+  body: (let e : Nat := (accountFieldEnd s start (Foundation.Bytes::byteLength s)); (match (accountParseBy (accountSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [AccountRequest])
+    | Option.some v5 => (if (e <? (Foundation.Bytes::byteLength s)) then (accountDecodeField6 s (e + 1) v1 v2 v3 v4 v5) else (ctor Option.none [AccountRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountDecodeField4,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat],
+  result: (Option AccountRequest),
+  body: (let e : Nat := (accountFieldEnd s start (Foundation.Bytes::byteLength s)); (match (accountParseSignature (accountSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [AccountRequest])
+    | Option.some v4 => (if (e <? (Foundation.Bytes::byteLength s)) then (accountDecodeField5 s (e + 1) v1 v2 v3 v4) else (ctor Option.none [AccountRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountDecodeField3,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat],
+  result: (Option AccountRequest),
+  body: (let e : Nat := (accountFieldEnd s start (Foundation.Bytes::byteLength s)); (match (accountParsePresence (accountSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [AccountRequest])
+    | Option.some v3 => (if (e <? (Foundation.Bytes::byteLength s)) then (accountDecodeField4 s (e + 1) v1 v2 v3) else (ctor Option.none [AccountRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountDecodeField2,
+  parameters: [s : Bytes, start : Nat, v1 : Nat],
+  result: (Option AccountRequest),
+  body: (let e : Nat := (accountFieldEnd s start (Foundation.Bytes::byteLength s)); (match (accountParseKind (accountSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [AccountRequest])
+    | Option.some v2 => (if (e <? (Foundation.Bytes::byteLength s)) then (accountDecodeField3 s (e + 1) v1 v2) else (ctor Option.none [AccountRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountDecodeField1,
+  parameters: [s : Bytes, start : Nat],
+  result: (Option AccountRequest),
+  body: (let e : Nat := (accountFieldEnd s start (Foundation.Bytes::byteLength s)); (match (accountParseAct (accountSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [AccountRequest])
+    | Option.some v1 => (if (e <? (Foundation.Bytes::byteLength s)) then (accountDecodeField2 s (e + 1) v1) else (ctor Option.none [AccountRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: accountRule1,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: ((project request signature) =? (accountSignatureInvalid))
+}
+
+definition{
+  name: accountRule2,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActRevoke)) && ((project request by) =? (accountBySelf)))
+}
+
+definition{
+  name: accountRule3,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActRevoke)) && ((project request by) =? (accountByOwner)))
+}
+
+definition{
+  name: accountRule4,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: ((project request act) =? (accountActRevoke))
+}
+
+definition{
+  name: accountRule5,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request kind) =? (accountKindPerson)) && ((project request presence) =? (accountPresenceNone)))
+}
+
+definition{
+  name: accountRule6,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActUnlock)) && ((project request kind) =? (accountKindAgent)))
+}
+
+definition{
+  name: accountRule7,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActDelegate)) && ((project request kind) =? (accountKindPerson)))
+}
+
+definition{
+  name: accountRule8,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActDelegate)) && ((project request grant) =? (accountGrantWider)))
+}
+
+definition{
+  name: accountRule9,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActDelegate)) && ((project request grant) =? (accountGrantNone)))
+}
+
+definition{
+  name: accountRule10,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActDelegate)) && ((project request expiry) =? (accountExpiryExpired)))
+}
+
+definition{
+  name: accountRule11,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActDelegate)) && ((project request expiry) =? (accountExpiryNone)))
+}
+
+definition{
+  name: accountRule12,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: ((((project request act) =? (accountActDelegate)) && ((project request by) =? (accountByOwner))) && ((project request presence) =? (accountPresenceVerified)))
+}
+
+definition{
+  name: accountRule13,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActCreate)) && ((project request by) =? (accountBySelf)))
+}
+
+definition{
+  name: accountRule14,
+  parameters: [request : AccountRequest],
+  result: Bool,
+  body: (((project request act) =? (accountActUnlock)) && ((project request by) =? (accountBySelf)))
+}
+
+definition{
+  name: accountJudge,
+  parameters: [request : AccountRequest],
+  result: Nat,
+  body: (if (accountRule1 request) then (accountAnswerRefuse) else (if (accountRule2 request) then (accountAnswerGo) else (if (accountRule3 request) then (accountAnswerGo) else (if (accountRule4 request) then (accountAnswerRefuse) else (if (accountRule5 request) then (accountAnswerRefuse) else (if (accountRule6 request) then (accountAnswerRefuse) else (if (accountRule7 request) then (accountAnswerRefuse) else (if (accountRule8 request) then (accountAnswerRefuse) else (if (accountRule9 request) then (accountAnswerRefuse) else (if (accountRule10 request) then (accountAnswerRefuse) else (if (accountRule11 request) then (accountAnswerRefuse) else (if (accountRule12 request) then (accountAnswerGo) else (if (accountRule13 request) then (accountAnswerGo) else (if (accountRule14 request) then (accountAnswerGo) else (accountAnswerRefuse)))))))))))))))
+}
+
+definition{
+  name: accountEncodeAnswer,
+  parameters: [code : Nat],
+  result: Bytes,
+  body: (if (code =? (accountAnswerGo)) then 0x676f else (if (code =? (accountAnswerRefuse)) then 0x726566757365 else 0x696e76616c6964))
+}
+
+definition{
+  name: accountDispatch,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (112 <? (Foundation.Bytes::byteLength value)) then 0x696e76616c6964 else (match (accountDecodeField1 value 0)
+    | Option.none => 0x696e76616c6964
+    | Option.some request => (accountEncodeAnswer (accountJudge request)))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

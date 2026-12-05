@@ -14,7 +14,7 @@
     { "id": "A3", "answer": "No public MCP address. gethologram.ai serves a static discovery file; the endpoint is stdio and loopback HTTP." },
     { "id": "A4", "answer": "Self-sovereign agent accounts are allowed for the agent's own holospaces. Acting in a person's holospace needs that person's delegation or yes." },
     { "id": "A5", "answer": "No limit on the agent's own machine beyond the kernel words. A delegation carries a scope, an effect class (default read) and an expiry of at most 8 days. Shared things keep the limits they have." },
-    { "id": "A6", "answer": "Q does not spend the runtime owner's model budget on an arriving agent without the person's yes for that task. The welcome needs no model." },
+    { "id": "A6", "answer": "Revised 2026-12-05 after the owner wrote that Q connects with external agents via MCP as it connects with human users, and that MCP must let agents write and edit LexLean models via Q: Q serves an agent on the model granted in that runtime; in an agent's own runtime that is the agent's key; in a person's runtime the person's grant serves an agent only when the person turned on serving agents (off by default) or said yes to that agent. The welcome needs no model." },
     { "id": "A7", "answer": "No change to Prism ID in afflom/stitch is planned. A gap found in Phase 1 is raised upstream and landed by the owner." },
     { "id": "A8", "answer": "The core answers MCP 2026-07-28; the host also answers initialize for 2025-11-25, 2025-06-18 and 2025-03-26 until measured clients no longer need it. Closes D19 of docs/CURSOR-PARITY.md." },
     { "id": "A9", "answer": "Command and package hologram-agent (npm name not yet verified free); words account and arrive; an account without a passkey is shown as Agent." }

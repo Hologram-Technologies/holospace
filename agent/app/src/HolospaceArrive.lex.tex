@@ -1,0 +1,258 @@
+\begin{lexlean}{HolospaceArrive}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.Bytes}
+\importmodule{Foundation.View.Text.V1.Model}
+\title{Text application model}
+\begin{semanticmodule}
+definition{name: arrivePartyOwner, parameters: [], result: Nat, body: 0}
+
+definition{name: arrivePartyDelegate, parameters: [], result: Nat, body: 1}
+
+definition{name: arrivePartyAgent, parameters: [], result: Nat, body: 2}
+
+definition{name: arrivePartyStranger, parameters: [], result: Nat, body: 3}
+
+definition{name: arriveProofValid, parameters: [], result: Nat, body: 0}
+
+definition{name: arriveProofInvalid, parameters: [], result: Nat, body: 1}
+
+definition{name: arriveProofNone, parameters: [], result: Nat, body: 2}
+
+definition{name: arriveRevokedNo, parameters: [], result: Nat, body: 0}
+
+definition{name: arriveRevokedYes, parameters: [], result: Nat, body: 1}
+
+definition{name: arriveScopeWithin, parameters: [], result: Nat, body: 0}
+
+definition{name: arriveScopeBeyond, parameters: [], result: Nat, body: 1}
+
+definition{name: arriveConsentNone, parameters: [], result: Nat, body: 0}
+
+definition{name: arriveConsentFresh, parameters: [], result: Nat, body: 1}
+
+definition{name: arriveAnswerPair, parameters: [], result: Nat, body: 0}
+
+definition{name: arriveAnswerAsk, parameters: [], result: Nat, body: 1}
+
+definition{name: arriveAnswerRefuse, parameters: [], result: Nat, body: 2}
+
+structure{
+  name: ArriveRequest,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: party, type: Nat},
+    {name: proof, type: Nat},
+    {name: revoked, type: Nat},
+    {name: scope, type: Nat},
+    {name: consent, type: Nat}
+  ]
+}
+
+definition{
+  name: arriveByteAt,
+  parameters: [s : Bytes, i : Nat],
+  result: (Option Nat),
+  body: (match (prim index s i : (Option UInt8))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some b => (ctor Option.some [Nat] (prim to_nat b : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveParseParty,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6f776e6572 : Bool) then (ctor Option.some [Nat] (arrivePartyOwner)) else (if (prim equal value 0x64656c6567617465 : Bool) then (ctor Option.some [Nat] (arrivePartyDelegate)) else (if (prim equal value 0x6167656e74 : Bool) then (ctor Option.some [Nat] (arrivePartyAgent)) else (if (prim equal value 0x737472616e676572 : Bool) then (ctor Option.some [Nat] (arrivePartyStranger)) else (ctor Option.none [Nat])))))
+}
+
+definition{
+  name: arriveParseProof,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x76616c6964 : Bool) then (ctor Option.some [Nat] (arriveProofValid)) else (if (prim equal value 0x696e76616c6964 : Bool) then (ctor Option.some [Nat] (arriveProofInvalid)) else (if (prim equal value 0x6e6f6e65 : Bool) then (ctor Option.some [Nat] (arriveProofNone)) else (ctor Option.none [Nat]))))
+}
+
+definition{
+  name: arriveParseRevoked,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6e6f : Bool) then (ctor Option.some [Nat] (arriveRevokedNo)) else (if (prim equal value 0x796573 : Bool) then (ctor Option.some [Nat] (arriveRevokedYes)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: arriveParseScope,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x77697468696e : Bool) then (ctor Option.some [Nat] (arriveScopeWithin)) else (if (prim equal value 0x6265796f6e64 : Bool) then (ctor Option.some [Nat] (arriveScopeBeyond)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: arriveParseConsent,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6e6f6e65 : Bool) then (ctor Option.some [Nat] (arriveConsentNone)) else (if (prim equal value 0x6672657368 : Bool) then (ctor Option.some [Nat] (arriveConsentFresh)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: arriveSliceOf,
+  parameters: [s : Bytes, start : Nat, count : Nat],
+  result: Bytes,
+  body: (match (prim slice s start count : (Option Bytes))
+    | Option.none => 0x
+    | Option.some part => part)
+}
+
+definition{
+  name: arriveFieldEnd,
+  parameters: [s : Bytes, i : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => i
+    | Nat.succ rest => (match (arriveByteAt s i)
+      | Option.none => i
+      | Option.some d => (if (d =? 32) then i else (arriveFieldEnd s (i + 1) rest)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: arriveDecodeField5,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat],
+  result: (Option ArriveRequest),
+  body: (let e : Nat := (arriveFieldEnd s start (Foundation.Bytes::byteLength s)); (match (arriveParseConsent (arriveSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [ArriveRequest])
+    | Option.some v5 => (if (e =? (Foundation.Bytes::byteLength s)) then (ctor Option.some [ArriveRequest] (record ArriveRequest {party := v1, proof := v2, revoked := v3, scope := v4, consent := v5})) else (ctor Option.none [ArriveRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveDecodeField4,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat],
+  result: (Option ArriveRequest),
+  body: (let e : Nat := (arriveFieldEnd s start (Foundation.Bytes::byteLength s)); (match (arriveParseScope (arriveSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [ArriveRequest])
+    | Option.some v4 => (if (e <? (Foundation.Bytes::byteLength s)) then (arriveDecodeField5 s (e + 1) v1 v2 v3 v4) else (ctor Option.none [ArriveRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveDecodeField3,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat],
+  result: (Option ArriveRequest),
+  body: (let e : Nat := (arriveFieldEnd s start (Foundation.Bytes::byteLength s)); (match (arriveParseRevoked (arriveSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [ArriveRequest])
+    | Option.some v3 => (if (e <? (Foundation.Bytes::byteLength s)) then (arriveDecodeField4 s (e + 1) v1 v2 v3) else (ctor Option.none [ArriveRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveDecodeField2,
+  parameters: [s : Bytes, start : Nat, v1 : Nat],
+  result: (Option ArriveRequest),
+  body: (let e : Nat := (arriveFieldEnd s start (Foundation.Bytes::byteLength s)); (match (arriveParseProof (arriveSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [ArriveRequest])
+    | Option.some v2 => (if (e <? (Foundation.Bytes::byteLength s)) then (arriveDecodeField3 s (e + 1) v1 v2) else (ctor Option.none [ArriveRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveDecodeField1,
+  parameters: [s : Bytes, start : Nat],
+  result: (Option ArriveRequest),
+  body: (let e : Nat := (arriveFieldEnd s start (Foundation.Bytes::byteLength s)); (match (arriveParseParty (arriveSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [ArriveRequest])
+    | Option.some v1 => (if (e <? (Foundation.Bytes::byteLength s)) then (arriveDecodeField2 s (e + 1) v1) else (ctor Option.none [ArriveRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: arriveRule1,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: ((project request proof) =? (arriveProofInvalid))
+}
+
+definition{
+  name: arriveRule2,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: ((project request proof) =? (arriveProofNone))
+}
+
+definition{
+  name: arriveRule3,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: ((project request revoked) =? (arriveRevokedYes))
+}
+
+definition{
+  name: arriveRule4,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: ((project request party) =? (arrivePartyStranger))
+}
+
+definition{
+  name: arriveRule5,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: ((project request party) =? (arrivePartyOwner))
+}
+
+definition{
+  name: arriveRule6,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: (((project request party) =? (arrivePartyDelegate)) && ((project request scope) =? (arriveScopeBeyond)))
+}
+
+definition{
+  name: arriveRule7,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: ((project request party) =? (arrivePartyDelegate))
+}
+
+definition{
+  name: arriveRule8,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: (((project request party) =? (arrivePartyAgent)) && ((project request consent) =? (arriveConsentFresh)))
+}
+
+definition{
+  name: arriveRule9,
+  parameters: [request : ArriveRequest],
+  result: Bool,
+  body: ((project request party) =? (arrivePartyAgent))
+}
+
+definition{
+  name: arriveJudge,
+  parameters: [request : ArriveRequest],
+  result: Nat,
+  body: (if (arriveRule1 request) then (arriveAnswerRefuse) else (if (arriveRule2 request) then (arriveAnswerRefuse) else (if (arriveRule3 request) then (arriveAnswerRefuse) else (if (arriveRule4 request) then (arriveAnswerRefuse) else (if (arriveRule5 request) then (arriveAnswerPair) else (if (arriveRule6 request) then (arriveAnswerRefuse) else (if (arriveRule7 request) then (arriveAnswerPair) else (if (arriveRule8 request) then (arriveAnswerPair) else (if (arriveRule9 request) then (arriveAnswerAsk) else (arriveAnswerRefuse))))))))))
+}
+
+definition{
+  name: arriveEncodeAnswer,
+  parameters: [code : Nat],
+  result: Bytes,
+  body: (if (code =? (arriveAnswerPair)) then 0x70616972 else (if (code =? (arriveAnswerAsk)) then 0x61736b else (if (code =? (arriveAnswerRefuse)) then 0x726566757365 else 0x696e76616c6964)))
+}
+
+definition{
+  name: arriveDispatch,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (112 <? (Foundation.Bytes::byteLength value)) then 0x696e76616c6964 else (match (arriveDecodeField1 value 0)
+    | Option.none => 0x696e76616c6964
+    | Option.some request => (arriveEncodeAnswer (arriveJudge request)))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}
