@@ -1,0 +1,26 @@
+{
+  "comment": "Q bot Phase 0, typed into the debian machine by q-bot-phase0.mjs shell: what the image holds, the three workloads (bench/workloads/run.sh, the same script the native runs use), and the lines of section 7.0 a console can answer. Each step is one shell line; its wall time is taken by the page.",
+  "whole": true,
+  "files": {
+    "/root/qb/w.c": "bench/workloads/w.c",
+    "/root/qb/loop.py": "bench/workloads/loop.py",
+    "/root/qb/mkarchive.py": "bench/workloads/mkarchive.py",
+    "/root/qb/run.sh": "bench/workloads/run.sh"
+  },
+  "steps": [
+    { "name": "image", "run": ". /etc/os-release; echo $PRETTY_NAME; uname -srm; nproc; free -m | sed -n 2p; df -h / | tail -1" },
+    { "name": "tools", "run": "for t in gcc cc tcc clang make python3 perl tar gzip git curl wget apt-get systemctl aplay pactl node firefox-esr; do printf '%s=%s ' $t \"$(command -v $t || echo none)\"; done; echo" },
+    { "name": "cpu-flags", "run": "grep -m1 '^model name' /proc/cpuinfo; for f in sse2 sse3 ssse3 sse4_1 sse4_2 popcnt avx avx2; do grep -m1 '^flags' /proc/cpuinfo | grep -qw $f && printf '%s=yes ' $f || printf '%s=no ' $f; done; echo" },
+    { "name": "7.0 systemd", "run": "systemctl is-system-running; systemctl --failed --no-legend | head -5" },
+    { "name": "workloads", "run": "mkdir -p /root/qb; TMPDIR=/root sh /root/qb/run.sh /root/qb 3 2>&1", "timeoutMs": 1800000, "keep": 3000 },
+    { "name": "7.0 c-and-python", "run": "cd /root/qbot-phase0 2>/dev/null && { ./w; python3 loop.py; }" , "timeoutMs": 600000 },
+    { "name": "7.0 workspace-write", "run": "echo from-the-guest-$((6*7)) > /workspace/qbot-phase0.txt; ls -la /workspace | head -8" },
+    { "name": "7.0 workspace-link", "page": "(async () => { await new Promise((d) => setTimeout(d, 3000)); const link = window.holospace.workspaceLink; if (!link) return { link: null }; await link.pass(); return { status: link.status() }; })()" },
+    { "name": "7.0 sound", "run": "ls /dev/snd 2>&1 | head -3; cat /proc/asound/cards 2>&1 | head -3; command -v aplay speaker-test || echo no-sound-tools" },
+    { "name": "network", "run": "ip -4 -o addr show | awk '{print $2, $4}'; grep -rh '^deb\\|^URIs\\|^Suites' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | head -6" },
+    { "name": "7.0 apt-update", "run": "apt-get update 2>&1 | tail -4", "timeoutMs": 600000 },
+    { "name": "7.0 apt-install", "run": "apt-get install -y hello 2>&1 | tail -4; hello", "timeoutMs": 600000 },
+    { "name": "7.0 git-clone", "run": "command -v git >/dev/null || echo no-git; rm -rf /root/hw; timeout 240 git clone --depth 1 https://github.com/octocat/Hello-World.git /root/hw 2>&1 | tail -3; ls /root/hw 2>&1 | head -3", "timeoutMs": 300000 },
+    { "name": "http", "run": "command -v curl >/dev/null && { curl -sS -m 60 -o /dev/null -w 'http %{http_code} %{time_total}s\\n' http://deb.debian.org/debian/dists/trixie/InRelease 2>&1; curl -sS -m 60 -o /dev/null -w 'https %{http_code} %{time_total}s\\n' https://deb.debian.org/debian/dists/trixie/InRelease 2>&1; } || echo no-curl", "timeoutMs": 200000 }
+  ]
+}

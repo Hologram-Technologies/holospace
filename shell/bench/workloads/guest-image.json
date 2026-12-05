@@ -1,0 +1,12 @@
+{
+  "comment": "Q bot Phase 0, typed into the debian machine: image.sh, the workloads the image can run (perl, tar, gzip), the same script and files as the native runs. guest.json found no compiler and no python3 in the image.",
+  "files": {
+    "/root/qb/loop.pl": "bench/workloads/loop.pl",
+    "/root/qb/image.sh": "bench/workloads/image.sh",
+    "/root/qb/archive.tar.gz": "bench/workloads/archive.tar.gz"
+  },
+  "steps": [
+    { "name": "check", "run": "sha256sum /root/qb/archive.tar.gz /root/qb/loop.pl | cut -c1-16" },
+    { "name": "workloads", "run": "TMPDIR=/root sh /root/qb/image.sh /root/qb 3 2>&1", "timeoutMs": 2400000, "keep": 3000 }
+  ]
+}
