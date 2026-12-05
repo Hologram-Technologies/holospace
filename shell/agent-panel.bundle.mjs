@@ -10908,13 +10908,14 @@ async function agentPanel({ root, secrets: secrets2, store, space, connect = (se
   const tell = (text) => {
     status.textContent = text;
   };
-  const save = async (next2, said) => {
+  let keeping = Promise.resolve();
+  const save = async (next2, said, { repaint = true } = {}) => {
     if (plugins) next2 = { ...next2, plugins: plugins.records().map((r) => ({ label: r.label, name: r.name, consent: true })) };
     try {
       await writeSettings(store, space, next2);
       settings = next2;
       tell(said);
-      paint();
+      if (repaint) paint();
     } catch (error) {
       tell(`Not saved: ${error?.message ?? error}`);
     }
@@ -11123,11 +11124,18 @@ async function agentPanel({ root, secrets: secrets2, store, space, connect = (se
     const answer = submit[event.target?.id];
     if (!answer) return;
     event.preventDefault();
-    answer();
+    keeping = keeping.then(() => answer()).catch(() => {
+    });
   });
   root.addEventListener("change", (event) => {
     if (event.target?.id === "agent-key-provider") $("agent-key-name")?.setAttribute("placeholder", event.target.value);
     if (event.target?.id === "agent-model-provider") offer();
+    const field2 = { "agent-privacy": "privacy", "agent-allowed": "allowed", "agent-run-mode": "runMode", "agent-self-improve": "selfImprove" }[event.target?.id];
+    if (field2) {
+      const chosen2 = field2 === "selfImprove" ? event.target.value === "on" : event.target.value;
+      keeping = keeping.then(() => save({ ...settings, [field2]: chosen2 }, "Saved.", { repaint: false })).catch(() => {
+      });
+    }
   });
   function paint() {
     const web = settings.web ?? { hosts: [], docs: [] };

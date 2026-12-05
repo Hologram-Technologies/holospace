@@ -77,10 +77,11 @@ export async function agentPanel({ root, secrets, store, space, connect = (serve
   const value = (id) => $(id)?.value ?? "";
   const status = el("p", { id: "agent-status", role: "status" });
   const tell = (text) => { status.textContent = text; };
-  const save = async (next, said) => {
+  let keeping = Promise.resolve(); // the settings' writes, one after another
+  const save = async (next, said, { repaint = true } = {}) => {
     // The plugins' records are the registry's (it writes them as each is added or removed): a save here keeps them.
     if (plugins) next = { ...next, plugins: plugins.records().map((r) => ({ label: r.label, name: r.name, consent: true })) };
-    try { await writeSettings(store, space, next); settings = next; tell(said); paint(); } catch (error) { tell(`Not saved: ${error?.message ?? error}`); }
+    try { await writeSettings(store, space, next); settings = next; tell(said); if (repaint) paint(); } catch (error) { tell(`Not saved: ${error?.message ?? error}`); }
   };
   const keyList = el("ul", { id: "agent-keys" });
   const modelList = el("ul", { id: "agent-models" });
@@ -247,11 +248,22 @@ export async function agentPanel({ root, secrets, store, space, connect = (serve
     const answer = submit[event.target?.id];
     if (!answer) return; // a form this module drew itself (the bridge's) answers its own
     event.preventDefault();
-    answer();
+    // In turn with the choices kept as they are made (change, below).
+    keeping = keeping.then(() => answer()).catch(() => {});
   });
   root.addEventListener("change", (event) => {
     if (event.target?.id === "agent-key-provider") $("agent-key-name")?.setAttribute("placeholder", event.target.value);
     if (event.target?.id === "agent-model-provider") offer();
+    // A choice of how the agent works (what it may do, how its commands run, where the person's code may go) is kept
+    // when it is made, as a settings screen keeps a choice. Before, it waited for a Save beside the daily budget, and
+    // in the built-in browser a person chose "open", went on to another form, and the choice was never kept.
+    // Only that choice is kept, over the settings as they are when it is written (one write after another), so a
+    // half-typed field beside it is not, and a Save pressed meanwhile is not undone.
+    const field = { "agent-privacy": "privacy", "agent-allowed": "allowed", "agent-run-mode": "runMode", "agent-self-improve": "selfImprove" }[event.target?.id];
+    if (field) {
+      const chosen = field === "selfImprove" ? event.target.value === "on" : event.target.value;
+      keeping = keeping.then(() => save({ ...settings, [field]: chosen }, "Saved.", { repaint: false })).catch(() => {});
+    }
   });
 
   function paint() {

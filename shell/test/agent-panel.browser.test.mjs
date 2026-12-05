@@ -137,13 +137,20 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
       await page.selectOption("#agent-run-mode", "allowlist");
       await page.fill("#agent-allowlist", "check, build  verify");
       await page.click("#agent-limits button[type=submit]");
-      await page.waitForFunction(() => document.getElementById("agent-status").textContent === "Saved.");
+      // (The run mode was kept when it was chosen, and says "Saved." too: the allowlist kept by Save is waited for.)
+      await page.waitForFunction(() => globalThis.panel.settings().allowlist?.length === 3);
       const ran = await page.evaluate(() => globalThis.panel.settings());
       assert.deepEqual([ran.runMode, ran.allowlist], ["allowlist", ["check", "build", "verify"]]);
       await page.fill("#agent-allowlist", "check ls;rm");
       await page.click("#agent-limits button[type=submit]");
       await page.waitForFunction(() => /Not saved/.test(document.getElementById("agent-status").textContent));
       assert.deepEqual((await page.evaluate(() => globalThis.panel.settings())).allowlist, ["check", "build", "verify"], "what was kept is unchanged");
+      // A choice is kept when it is made, with no Save pressed (found in the built-in browser: "open" chosen, never kept).
+      await page.fill("#agent-allowlist", "check build verify");
+      const was = (await page.evaluate(() => globalThis.panel.settings())).privacy;
+      const other = was === "open" ? "private" : "open";
+      await page.selectOption("#agent-privacy", other);
+      await page.waitForFunction((want) => globalThis.panel.settings().privacy === want, other, { timeout: 10_000 });
       // A change to the model (as Q's surface.patch makes one) redraws the screen around the live controls: the words
       // change, Customize moves above Models, and what the person was typing stays where it was, with the focus.
       await page.fill("#agent-model-id", "half-typed");
