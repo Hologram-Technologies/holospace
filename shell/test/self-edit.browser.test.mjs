@@ -256,12 +256,33 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
         assert.match(checked, /theoremsVerified/, `the check answered with Lean's verdict: ${checked.slice(0, 300)}`);
         assert.deepEqual(await s.review(), [SURFACE], "the branch holds one changed file, a LexLean module");
         assert.ok(!(await s.read(SURFACE)).includes(`text := "${word}"`), "nothing reaches the person's project before they keep it");
+        if (steps.keep.length === 0) {
+          // The Session tab names the project, Q's change on its branch, and the interface it drew.
+          await page.click('#aside [aria-label="New tab"]');
+          await page.click('.aside-card[data-card="session"]');
+          await page.waitForSelector(`.aside-session [data-path="${SURFACE}"]`);
+          assert.match(await page.textContent('.aside-session [data-surface-id="session-env"]'), /hologram/);
+          assert.match(await page.textContent('.aside-session [data-surface-id="session-outputs"]'), /AiSettingsSurface/);
+          await page.click(".aside-tab.active .x");
+          await page.waitForSelector(".aside-surface");
+        }
         const from = performance.now();
         await chat.locator(".changes .btn.primary").click();
         assert.notEqual(await s.until(SURFACE, `text := "${word}"`), null, "Keep all wrote the change to the person's project");
         steps.keep.push(Math.round(performance.now() - from));
         steps.first.push(ran.first); steps.read.push(readMs); steps.patch.push(patchMs); steps.check.push(checkMs); steps.total.push(ran.total);
       }
+      // Pointing Q at a part of the preview names that element to the chat: its module as a pill, its id in a line.
+      await page.click('#aside [aria-label="Point Q at a part of the screen"]');
+      assert.equal(await page.getAttribute('#aside [aria-label="Point Q at a part of the screen"]', "aria-pressed"), "true");
+      await page.click('.aside-surface [data-surface-id="agents"]');
+      for (let i = 0; i < 50 && !(await chat.locator("textarea").inputValue()); i += 1) await page.waitForTimeout(100);
+      assert.match(await chat.locator("textarea").inputValue(), new RegExp(`In ${SURFACE.replace(/[.]/g, "\\.")}, the \\S+ \`agents\``));
+      const pill = chat.locator('[aria-label="Remove AiSettingsSurface.lex.tex"]');
+      assert.equal(await pill.count(), 1, "the module is a pill of the next message");
+      assert.equal(await page.evaluate(() => document.body.classList.contains("aside-picking")), false, "one pick, then the preview answers as before");
+      await pill.click();
+      await chat.locator("textarea").fill("");
       if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, `self-edit-${name}-preview.png`) });
       const said = { first: "send to the model's first request", read: "surface.read", patch: "surface.patch", drawn: "the model's patch to the Preview drawn from Q's branch", check: "prism.check after the patch", total: "the whole turn (the model answers at once)", keep: "Keep all to the person's project" };
       const out = {};

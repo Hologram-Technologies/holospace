@@ -1,0 +1,28 @@
+\begin{lexlean}{AgentsPanelSurface}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\title{Text application model}
+\begin{semanticmodule}
+structure{
+  name: SurfaceElement,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: id, type: String},
+    {name: parent, type: String},
+    {name: slot, type: String},
+    {name: text, type: String},
+    {name: variant, type: String},
+    {name: action, type: String}
+  ]
+}
+
+definition{
+  name: surface,
+  parameters: [],
+  result: (List SurfaceElement),
+  body: (cons (record SurfaceElement {id := "panel", parent := "", slot := "group", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "panel-tabs-bar", parent := "panel", slot := "toolbar", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "panel-tabs", parent := "panel-tabs-bar", slot := "region", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "panel-new-tab", parent := "panel-tabs-bar", slot := "button", text := "New tab", variant := "ghost", action := "panel new"}) (cons (record SurfaceElement {id := "panel-controls", parent := "panel-tabs-bar", slot := "group", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "panel-expand", parent := "panel-controls", slot := "button", text := "Expand the panel", variant := "ghost", action := "panel expand"}) (cons (record SurfaceElement {id := "panel-close", parent := "panel-controls", slot := "button", text := "Close the panel", variant := "ghost", action := "panel close"}) (cons (record SurfaceElement {id := "panel-bar", parent := "panel", slot := "toolbar", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "panel-back", parent := "panel-bar", slot := "button", text := "Back", variant := "ghost", action := "panel back"}) (cons (record SurfaceElement {id := "panel-forward", parent := "panel-bar", slot := "button", text := "Forward", variant := "ghost", action := "panel forward"}) (cons (record SurfaceElement {id := "panel-reload", parent := "panel-bar", slot := "button", text := "Reload", variant := "ghost", action := "panel reload"}) (cons (record SurfaceElement {id := "panel-address", parent := "panel-bar", slot := "region", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "panel-open", parent := "panel-bar", slot := "button", text := "Open in the editor", variant := "ghost", action := "panel open"}) (cons (record SurfaceElement {id := "panel-body", parent := "panel", slot := "region", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "panel-tools", parent := "panel", slot := "toolbar", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "panel-pick", parent := "panel-tools", slot := "button", text := "Point Q at a part of the screen", variant := "ghost", action := "panel pick"}) (cons (record SurfaceElement {id := "panel-tools-close", parent := "panel-tools", slot := "button", text := "Stop pointing", variant := "ghost", action := "panel unpick"}) (nil SurfaceElement))))))))))))))))))
+}
+\end{semanticmodule}
+\end{lexlean}

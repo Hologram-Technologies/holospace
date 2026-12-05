@@ -1,6 +1,36 @@
 // Derived from ui/app/src (Hologram's interface model, LexLean) by ui-sync.mjs. Never edit this file: change the
 // model and run `node ui-sync.mjs` again. test/ui-surfaces.test.mjs holds it equal to the model.
 export const SURFACES = Object.freeze({
+  AgentsPanelSurface: Object.freeze([
+    Object.freeze({"id":"panel","parent":"","slot":"group","text":"","variant":"","action":""}),
+    Object.freeze({"id":"panel-tabs-bar","parent":"panel","slot":"toolbar","text":"","variant":"","action":""}),
+    Object.freeze({"id":"panel-tabs","parent":"panel-tabs-bar","slot":"region","text":"","variant":"","action":""}),
+    Object.freeze({"id":"panel-new-tab","parent":"panel-tabs-bar","slot":"button","text":"New tab","variant":"ghost","action":"panel new"}),
+    Object.freeze({"id":"panel-controls","parent":"panel-tabs-bar","slot":"group","text":"","variant":"","action":""}),
+    Object.freeze({"id":"panel-expand","parent":"panel-controls","slot":"button","text":"Expand the panel","variant":"ghost","action":"panel expand"}),
+    Object.freeze({"id":"panel-close","parent":"panel-controls","slot":"button","text":"Close the panel","variant":"ghost","action":"panel close"}),
+    Object.freeze({"id":"panel-bar","parent":"panel","slot":"toolbar","text":"","variant":"","action":""}),
+    Object.freeze({"id":"panel-back","parent":"panel-bar","slot":"button","text":"Back","variant":"ghost","action":"panel back"}),
+    Object.freeze({"id":"panel-forward","parent":"panel-bar","slot":"button","text":"Forward","variant":"ghost","action":"panel forward"}),
+    Object.freeze({"id":"panel-reload","parent":"panel-bar","slot":"button","text":"Reload","variant":"ghost","action":"panel reload"}),
+    Object.freeze({"id":"panel-address","parent":"panel-bar","slot":"region","text":"","variant":"","action":""}),
+    Object.freeze({"id":"panel-open","parent":"panel-bar","slot":"button","text":"Open in the editor","variant":"ghost","action":"panel open"}),
+    Object.freeze({"id":"panel-body","parent":"panel","slot":"region","text":"","variant":"","action":""}),
+    Object.freeze({"id":"panel-tools","parent":"panel","slot":"toolbar","text":"","variant":"","action":""}),
+    Object.freeze({"id":"panel-pick","parent":"panel-tools","slot":"button","text":"Point Q at a part of the screen","variant":"ghost","action":"panel pick"}),
+    Object.freeze({"id":"panel-tools-close","parent":"panel-tools","slot":"button","text":"Stop pointing","variant":"ghost","action":"panel unpick"}),
+  ]),
+  AgentsSessionSurface: Object.freeze([
+    Object.freeze({"id":"session","parent":"","slot":"group","text":"","variant":"","action":""}),
+    Object.freeze({"id":"session-env-head","parent":"session","slot":"subheading","text":"Environment","variant":"","action":""}),
+    Object.freeze({"id":"session-env","parent":"session","slot":"region","text":"","variant":"","action":""}),
+    Object.freeze({"id":"session-changes-head","parent":"session","slot":"subheading","text":"Changes","variant":"","action":""}),
+    Object.freeze({"id":"session-changes","parent":"session","slot":"region","text":"","variant":"","action":""}),
+    Object.freeze({"id":"session-outputs-head","parent":"session","slot":"subheading","text":"Outputs","variant":"","action":""}),
+    Object.freeze({"id":"session-outputs","parent":"session","slot":"region","text":"","variant":"","action":""}),
+    Object.freeze({"id":"session-tasks-head","parent":"session","slot":"subheading","text":"Background tasks","variant":"","action":""}),
+    Object.freeze({"id":"session-tasks","parent":"session","slot":"region","text":"","variant":"","action":""}),
+  ]),
   AiSettingsSurface: Object.freeze([
     Object.freeze({"id":"settings","parent":"","slot":"group","text":"","variant":"","action":""}),
     Object.freeze({"id":"intro","parent":"settings","slot":"text","text":"Nothing is sent to any model until you grant one here. Keys are sealed in this browser and sent only to their provider; this page never shows them again.","variant":"","action":""}),
