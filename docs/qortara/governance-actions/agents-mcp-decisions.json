@@ -1,0 +1,22 @@
+{
+  "schema": "qortara.repository-governance-owner-action/v1",
+  "id": "agents-mcp-decisions",
+  "status": "ANSWERED_ACCEPTED_OR_DELEGATED",
+  "opened": "2026-12-05",
+  "file": "docs/AGENTS-MCP.md",
+  "acceptance_verified": false,
+  "host_authority_verified": false,
+  "owner_role": "repository owner or authorized administrator",
+  "context": "The nine open owner decisions of docs/prompts/HOLOGRAM-AGENTS-MCP-PROMPT.md were put to the owner named in GOVERNANCE.md (GitHub account humuhumu33) on 2026-12-05 in a Claude Code session. The owner answered: 'proceed with optimal solution to below. make sure it aligns with prims and lexlean specs'. Each answer below was chosen by Claude under that delegation. Recorded as stated; not verified by the Qortara runtime, which was not available. The owner can overturn any of them.",
+  "accepted_decisions": [
+    { "id": "A1", "answer": "The endpoint is built on the UOR-Foundation/mcp core as its protocol layer; the Hologram runtime hosts it and supplies the tools." },
+    { "id": "A2", "answer": "The runtime lives with whoever uses it: one command an agent runs on its own machine, or a person's tab as today. No hosted runtime and no public relay are built; an agent that can only make HTTP calls is not served." },
+    { "id": "A3", "answer": "No public MCP address. gethologram.ai serves a static discovery file; the endpoint is stdio and loopback HTTP." },
+    { "id": "A4", "answer": "Self-sovereign agent accounts are allowed for the agent's own holospaces. Acting in a person's holospace needs that person's delegation or yes." },
+    { "id": "A5", "answer": "No limit on the agent's own machine beyond the kernel words. A delegation carries a scope, an effect class (default read) and an expiry of at most 8 days. Shared things keep the limits they have." },
+    { "id": "A6", "answer": "Q does not spend the runtime owner's model budget on an arriving agent without the person's yes for that task. The welcome needs no model." },
+    { "id": "A7", "answer": "No change to Prism ID in afflom/stitch is planned. A gap found in Phase 1 is raised upstream and landed by the owner." },
+    { "id": "A8", "answer": "The core answers MCP 2026-07-28; the host also answers initialize for 2025-11-25, 2025-06-18 and 2025-03-26 until measured clients no longer need it. Closes D19 of docs/CURSOR-PARITY.md." },
+    { "id": "A9", "answer": "Command and package hologram-agent (npm name not yet verified free); words account and arrive; an account without a passkey is shown as Agent." }
+  ]
+}
