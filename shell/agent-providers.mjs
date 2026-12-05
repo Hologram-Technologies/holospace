@@ -54,6 +54,13 @@ const blocksOf = (content) => (typeof content === "string" ? [{ type: "text", te
 const textOfBlocks = (blocks) => blocks.filter((b) => b.type === "text").map((b) => b.text).join("");
 const resultText = (content) => (typeof content === "string" ? content : JSON.stringify(content));
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+/**
+ * The system text in parts, most stable first: the instructions and rules, then the pack. A string is one part. The
+ * parts are what a provider's prefix cache keys on (agent-prefix.mjs): a pack that changes leaves the part before it,
+ * and its cache, as it was.
+ */
+export const systemParts = (system) => (Array.isArray(system) ? system : [system]).map((t) => String(t ?? "")).filter(Boolean);
+const systemText = (system) => systemParts(system).join("\n\n");
 const isImage = (b) => b.type === "image" && IMAGE_TYPES.has(b.media) && typeof b.data === "string";
 
 export const anthropic = Object.freeze({
@@ -63,9 +70,10 @@ export const anthropic = Object.freeze({
   prefix: "",
   request({ model, system = "", messages, tools = [], maxTokens = 16000 }) {
     const wire = messages.map((m) => ({ role: m.role, content: typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content.filter((b) => b.type !== "image" || isImage(b)).map((b) => (b.type === "tool_use" ? { ...b, name: wireName(b.name) } : b.type === "image" ? { type: "image", source: { type: "base64", media_type: b.media, data: b.data } } : b)) }));
-    // Prompt caching (docs/CURSOR-PARITY.md 2.9): the prefix is always tools, then the system text (rules and pack),
-    // then the turns, in that order; a cache breakpoint closes each, and one the newest turn, so a loop's next turn
-    // reads only what is new.
+    // Prompt caching (docs/CURSOR-PARITY.md 2.9, docs/Q-COMPUTE.md): the prefix is always tools, then the system text
+    // (instructions and rules, then the pack, each its own block), then the turns, in that order; a cache breakpoint
+    // closes each, four in all (Anthropic's most), so a new pack still reads the rules from the cache and a loop's next
+    // turn reads only what is new.
     const cache = { type: "ephemeral" };
     const last = wire.at(-1);
     if (last?.content.length) last.content[last.content.length - 1] = { ...last.content[last.content.length - 1], cache_control: cache };
@@ -73,14 +81,14 @@ export const anthropic = Object.freeze({
     return {
       url: "https://api.anthropic.com/v1/messages",
       headers: { "content-type": "application/json", "anthropic-version": "2026-10-21", "anthropic-dangerous-direct-browser-access": "true" },
-      body: { model, max_tokens: maxTokens, stream: true, ...(tools.length ? { tools: toolList } : {}), ...(system ? { system: [{ type: "text", text: system, cache_control: cache }] } : {}), messages: wire },
+      body: { model, max_tokens: maxTokens, stream: true, ...(tools.length ? { tools: toolList } : {}), ...(systemParts(system).length ? { system: systemParts(system).map((text) => ({ type: "text", text, cache_control: cache })) } : {}), messages: wire },
     };
   },
   async *events(body) {
     const blocks = new Map();
     for await (const { data } of sse(body)) {
       const m = parse(data); if (!m) continue;
-      if (m.type === "message_start" && m.message?.usage) yield { type: "usage", input: m.message.usage.input_tokens ?? 0, output: m.message.usage.output_tokens ?? 0, held: (m.message.usage.input_tokens ?? 0) + (m.message.usage.cache_creation_input_tokens ?? 0) + (m.message.usage.cache_read_input_tokens ?? 0) };
+      if (m.type === "message_start" && m.message?.usage) yield { type: "usage", input: m.message.usage.input_tokens ?? 0, output: m.message.usage.output_tokens ?? 0, held: (m.message.usage.input_tokens ?? 0) + (m.message.usage.cache_creation_input_tokens ?? 0) + (m.message.usage.cache_read_input_tokens ?? 0), cached: m.message.usage.cache_read_input_tokens ?? 0 };
       else if (m.type === "content_block_start") blocks.set(m.index, { ...m.content_block, json: "" });
       else if (m.type === "content_block_delta") {
         if (m.delta?.type === "text_delta") yield { type: "text", text: m.delta.text };
@@ -115,15 +123,19 @@ export function openaiMessages(system, messages) {
   return out;
 }
 
-export function openaiCompatible({ base = "https://api.openai.com", host = new URL(base).host } = {}) {
+// `cacheKey`: whether the provider takes prompt_cache_key, the name of a prefix its cache routes by (OpenAI does; it is
+// the prefix's κ, agent-prefix.mjs, so requests that share the prefix reach the machine that holds it). A provider not
+// known to take it is not sent it.
+export function openaiCompatible({ base = "https://api.openai.com", host = new URL(base).host, cacheKey = host === "api.openai.com" } = {}) {
   return Object.freeze({
     name: "openai-compatible", host, header: "authorization", prefix: "Bearer ",
-    request({ model, system = "", messages, tools = [], maxTokens = 16000 }) {
+    request({ model, system = "", messages, tools = [], maxTokens = 16000, prefix }) {
       return {
         url: `${base.replace(/\/$/, "")}/v1/chat/completions`,
         headers: { "content-type": "application/json" },
         body: { model, stream: true, max_completion_tokens: maxTokens, stream_options: { include_usage: true },
-          messages: openaiMessages(system, messages),
+          ...(cacheKey && /^blake3:[0-9a-f]{64}$/.test(prefix ?? "") ? { prompt_cache_key: prefix.slice(7) } : {}),
+          messages: openaiMessages(systemText(system), messages),
           ...(tools.length ? { tools: tools.map((t) => ({ type: "function", function: { name: wireName(t.name), description: t.description, parameters: t.schema } })) } : {}) },
       };
     },
@@ -132,7 +144,7 @@ export function openaiCompatible({ base = "https://api.openai.com", host = new U
       for await (const { data } of sse(body)) {
         if (data === "[DONE]") break;
         const m = parse(data); if (!m) continue;
-        if (m.usage) yield { type: "usage", input: m.usage.prompt_tokens ?? 0, output: m.usage.completion_tokens ?? 0 };
+        if (m.usage) yield { type: "usage", input: m.usage.prompt_tokens ?? 0, output: m.usage.completion_tokens ?? 0, cached: m.usage.prompt_tokens_details?.cached_tokens ?? 0 };
         const choice = m.choices?.[0]; if (!choice) continue;
         if (choice.delta?.content) yield { type: "text", text: choice.delta.content };
         for (const c of choice.delta?.tool_calls ?? []) {
@@ -174,7 +186,7 @@ export const gemini = Object.freeze({
     return {
       url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
       headers: { "content-type": "application/json" },
-      body: { ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), generationConfig: { maxOutputTokens: maxTokens },
+      body: { ...(systemText(system) ? { systemInstruction: { parts: [{ text: systemText(system) }] } } : {}), generationConfig: { maxOutputTokens: maxTokens },
         contents: geminiContents(messages),
         ...(tools.length ? { tools: [{ functionDeclarations: tools.map((t) => ({ name: wireName(t.name), description: t.description, parameters: t.schema })) }] } : {}) },
     };
@@ -187,7 +199,7 @@ export const gemini = Object.freeze({
         // Gemini gives a call no id; one is made here, unique in this tab, so its result can name it.
         if (part.functionCall) yield { type: "tool", id: `g${++geminiCall}`, name: holoName(part.functionCall.name), input: part.functionCall.args ?? {} };
       }
-      if (m.usageMetadata) yield { type: "usage", input: m.usageMetadata.promptTokenCount ?? 0, output: m.usageMetadata.candidatesTokenCount ?? 0 };
+      if (m.usageMetadata) yield { type: "usage", input: m.usageMetadata.promptTokenCount ?? 0, output: m.usageMetadata.candidatesTokenCount ?? 0, cached: m.usageMetadata.cachedContentTokenCount ?? 0 };
       if (m.candidates?.[0]?.finishReason) yield { type: "stop", reason: m.candidates[0].finishReason };
     }
   },

@@ -118,7 +118,9 @@ test("a model call: the model word first, the prompt in the store before it is s
   const seen = [];
   const out = await callModel({ kernels, vault, store, provider: anthropic, grant, pack, messages: [{ role: "user", content: "What is the answer?" }], onEvent: (e) => seen.push(e.type) });
   assert.equal(out.events.filter((e) => e.type === "text").map((e) => e.text).join(""), "The answer is 42.");
-  assert.deepEqual(out.usage, { input: 12, output: 10, held: 12 }); // held: what the request put in the window (the ring)
+  const { firstMs, ...counts } = out.usage;
+  assert.deepEqual(counts, { input: 12, output: 10, held: 12, cached: 0 }); // held: what the request put in the window (the ring)
+  assert.ok(firstMs >= 0, "the time to the first text is measured");
   assert.equal(dec.decode(await store.getBlob(out.prompt)), provider.seen[0].body, "the prompt's κ names the bytes sent");
   assert.ok(provider.seen[0].body.includes("export const answer = 42;"));
   const t = transcript(store, "chat-1");

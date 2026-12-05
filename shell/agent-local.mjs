@@ -11,6 +11,7 @@
 import { ask } from "./agent-kernel.mjs";
 import { canonical } from "./agent-context.mjs";
 import { openPieces } from "./agent-pieces.mjs";
+import { prefixStates } from "./agent-prefix.mjs";
 import { labelOf } from "./store.mjs";
 import { scriptURL } from "./trusted-types.mjs";
 
@@ -122,7 +123,7 @@ const CANARY = Object.freeze({ prefix: "def is_legal(board, square):\n    \"\"\"
 const webkit = () => /AppleWebKit/.test(globalThis.navigator?.userAgent ?? "") && !/Chrome|Chromium|Edg|Firefox/.test(globalThis.navigator?.userAgent ?? "");
 export const threadsHere = () => (globalThis.crossOriginIsolated === true && !webkit() ? Math.max(1, Math.min(4, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1)) : 1);
 
-export async function openLocalTab({ kernels, store, fetch = globalThis.fetch, approval = false, tables = "models/", threads = threadsHere(), context = 2048 }) {
+export async function openLocalTab({ kernels, store, fetch = globalThis.fetch, approval = false, tables = "models/", threads = threadsHere(), context = 2048, memo = null }) {
   const got = await openPinned({ kernels, store, fetch, approval, model: LOCAL_TAB, tables });
   if (got.answer !== "run") return got;
   const moduleUrl = URL.createObjectURL(new Blob([got.bytes.module], { type: "text/javascript" }));
@@ -150,8 +151,8 @@ export async function openLocalTab({ kernels, store, fetch = globalThis.fetch, a
     });
     return w;
   };
-  const completeWith = (w) => async ({ prefix, suffix = "", maxTokens = 32 }) => {
-    const prompt = `<|fim_prefix|>${prefix}<|fim_suffix|>${suffix}<|fim_middle|>`;
+  // `prompt`, when given, is sent as it is (a prefix the engine may hold already, then what follows it).
+  const completeWith = (w) => async ({ prefix, suffix = "", maxTokens = 32, prompt = `<|fim_prefix|>${prefix}<|fim_suffix|>${suffix}<|fim_middle|>` }) => {
     const t = performance.now();
     let first = null, text = "", tokens = 0;
     await w.createCompletion({ prompt, max_tokens: maxTokens, temperature: 0, stream: true, onData: (chunk) => { first ??= performance.now() - t; tokens += 1; text += chunk?.choices?.[0]?.text ?? ""; } });
@@ -167,5 +168,11 @@ export async function openLocalTab({ kernels, store, fetch = globalThis.fetch, a
   if (gpu && !onGpu) { await wllama.exit(); wllama = await load(false); }
   const stats = { loadMs: performance.now() - t0, threads, gpu: onGpu, canary, compat: compatUrl !== null };
   const complete = completeWith(wllama);
-  return { answer: "run", size: got.size, engine: { complete, stats, exit: async () => { await wllama.exit(); URL.revokeObjectURL(wasmUrl); } } };
+  // A prefix's KV state, kept by κ (agent-prefix.mjs): `ready(text)` makes the engine's slot hold `text` read,
+  // restoring a kept state when the memo word allows it. Only with a memo to decide by.
+  const kv = memo ? prefixStates({ store, memo, engine: LOCAL_TAB.files.wasm.label, model: LOCAL_TAB.files.model.label,
+    prime: (text) => wllama.createCompletion({ prompt: text, max_tokens: 1, temperature: 0 }),
+    save: async () => new Uint8Array(await wllama.saveSlotState(0)),
+    restore: (bytes) => wllama.restoreSlotState(bytes, 0) }) : null;
+  return { answer: "run", size: got.size, engine: { complete, stats, ...(kv ? { ready: kv.ready, kv: kv.stats } : {}), exit: async () => { await wllama.exit(); URL.revokeObjectURL(wasmUrl); } } };
 }

@@ -1682,7 +1682,7 @@ function wordPiece(vocabText) {
 function openEmbedder({ run, vocabText, model, dim = 384, most = 128, cache = /* @__PURE__ */ new Map(), batch = 16 }) {
   const tok = wordPiece(vocabText);
   async function embed(texts, { query = false } = {}) {
-    const keys = texts.map((t) => labelOf(enc10.encode(canonical({ model, query, text: t }))));
+    const keys = texts.map((t) => labelOf(enc11.encode(canonical({ model, query, text: t }))));
     const todo = [...new Set(keys.map((k, i) => cache.has(k) ? null : i).filter((i) => i !== null))];
     if (todo.length) {
       const seqs = todo.map((i) => tok.ids(query ? QUERY + texts[i] : texts[i], most));
@@ -1746,12 +1746,12 @@ function chunksOf(path, text, { lines = 30 } = {}) {
   }
   return out;
 }
-var enc10, QUERY;
+var enc11, QUERY;
 var init_agent_embed = __esm({
   "agent-embed.mjs"() {
     init_agent_context();
     init_store();
-    enc10 = new TextEncoder();
+    enc11 = new TextEncoder();
     QUERY = "Represent this sentence for searching relevant passages: ";
   }
 });
@@ -12089,7 +12089,7 @@ __export(agent_capsule_exports, {
 });
 async function signObject(identity, value) {
   const text = canonical(value);
-  const { signature, delegation } = await identity.sign(enc13.encode(text));
+  const { signature, delegation } = await identity.sign(enc14.encode(text));
   return { kind: SIGNED, text, signature, delegation };
 }
 async function signerOf(envelope, { verify: verify3, origin }) {
@@ -12104,7 +12104,7 @@ async function signerOf(envelope, { verify: verify3, origin }) {
   try {
     const who = await verify3(envelope.delegation, { fresh: 0 });
     const key = await crypto.subtle.importKey("raw", fromB64u(who.sessionKey), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
-    const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, fromB64u(envelope.signature), enc13.encode(envelope.text));
+    const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, fromB64u(envelope.signature), enc14.encode(envelope.text));
     return ok ? { value, who: { account: who.account, key: who.key }, signature: "valid" } : { value, who: null, signature: "invalid" };
   } catch {
     return { value, who: null, signature: "invalid" };
@@ -12137,7 +12137,7 @@ async function sendCapsule({ kernels, identity, store, live, root = "/workspace"
   if (said !== "send") refuse15("capsule.refused", `the delegate word answered ${said}`, { answer: said });
   const me = identity.account();
   const capsule = { schema: CAPSULE_SCHEMA, task: String(task), base: tree.label, files: tree.listing, grants, expires: now + ttl, from: { account: me.id, device: me.key }, to, nonce: crypto.randomUUID() };
-  const { label } = await store.putBlob(enc13.encode(canonical(await signObject(identity, capsule))));
+  const { label } = await store.putBlob(enc14.encode(canonical(await signObject(identity, capsule))));
   await store.setTag(CAPSULE_TAG, label.slice(7), label);
   return { label, capsule, blobs: [...new Set(Object.values(tree.listing))] };
 }
@@ -12157,7 +12157,7 @@ async function runCapsule({ kernels, identity, verify: verify3, origin, me, peer
   const point = await branch.checkpoint(`capsule ${label}`);
   const record = JSON.parse(dec13.decode(await store.getBlob(point.label)));
   const result = { schema: RESULT_SCHEMA, capsule: label, base: capsule.base, tree: point.tree, checkpoint: point.label, files: record.files, head: await agent.transcript?.head?.() ?? null, answer: String(out?.answer ?? "").slice(0, 4e3) };
-  const kept = await store.putBlob(enc13.encode(canonical(await signObject(identity, result))));
+  const kept = await store.putBlob(enc14.encode(canonical(await signObject(identity, result))));
   await store.setTag(RESULT_TAG, label.slice(7), kept.label);
   return { label: kept.label, result, blobs: [.../* @__PURE__ */ new Set([...Object.values(record.files), point.label])] };
 }
@@ -12213,7 +12213,7 @@ function keepSending(sync, labels2) {
   });
   return send();
 }
-var CAPSULE_SCHEMA, RESULT_SCHEMA, SIGNED, CAPSULE_TAG, RESULT_TAG, RAN_TAG, CLASSES3, enc13, dec13, B64U, refuse15, fromB64u, relation;
+var CAPSULE_SCHEMA, RESULT_SCHEMA, SIGNED, CAPSULE_TAG, RESULT_TAG, RAN_TAG, CLASSES3, enc14, dec13, B64U, refuse15, fromB64u, relation;
 var init_agent_capsule = __esm({
   "agent-capsule.mjs"() {
     init_agent_kernel();
@@ -12227,7 +12227,7 @@ var init_agent_capsule = __esm({
     RESULT_TAG = "holospace/capsule-result";
     RAN_TAG = "holospace/capsule-ran";
     CLASSES3 = ["read", "write", "network"];
-    enc13 = new TextEncoder();
+    enc14 = new TextEncoder();
     dec13 = new TextDecoder();
     B64U = /^[A-Za-z0-9_-]+$/;
     refuse15 = (code, message, extra = {}) => {
@@ -12344,7 +12344,7 @@ function chunksOfItems(items) {
   return out.map((c) => ({ ...c, address: chunkAddress(c.text) }));
 }
 async function keep(store, value) {
-  const bytes = enc14.encode(canonical(value));
+  const bytes = enc15.encode(canonical(value));
   const { label } = await store.putBlob(bytes);
   return label;
 }
@@ -12467,7 +12467,7 @@ function openKnowledge({ kernels, store, privacy = "open", name = "default", pdf
   }
   const remove = (path) => unplace(path);
   async function addContentList({ path, list, source = "dropped", imageOf = null }) {
-    const bytes = enc14.encode(canonical(list));
+    const bytes = enc15.encode(canonical(list));
     const answer = await ask(kernels, "ingest", { source, ignored: "no", kind: isSecretClass(path) ? "secret" : "plain", format: Array.isArray(list) ? "known" : "unknown", parser: "pinned", size: bytes.length > DOCUMENT_MOST ? "over" : "within" });
     if (answer !== "ingest") {
       remove(path);
@@ -12708,8 +12708,8 @@ function openKnowledge({ kernels, store, privacy = "open", name = "default", pdf
       const b = await store.getBlob(vs.blob);
       layers.push({ mediaType: VECTORS_TYPE, digest: vs.blob, size: b.length });
     }
-    const configBytes = enc14.encode(canonical(config));
-    const manifest = enc14.encode(JSON.stringify({ schemaVersion: 2, mediaType: MANIFEST_TYPE, artifactType: KNOWLEDGE_TYPE, config: { mediaType: "application/vnd.holospace.knowledge.config.v1+json", digest: configLabel, size: configBytes.length }, layers, annotations: { "org.opencontainers.image.title": `knowledge/${name}`, "foundation.uor.graph": current().label } }));
+    const configBytes = enc15.encode(canonical(config));
+    const manifest = enc15.encode(JSON.stringify({ schemaVersion: 2, mediaType: MANIFEST_TYPE, artifactType: KNOWLEDGE_TYPE, config: { mediaType: "application/vnd.holospace.knowledge.config.v1+json", digest: configLabel, size: configBytes.length }, layers, annotations: { "org.opencontainers.image.title": `knowledge/${name}`, "foundation.uor.graph": current().label } }));
     const { label } = await store.putBlob(manifest);
     await store.setTag(repository, "head", label);
     return { manifest: label, documents: documents2.length, layers: layers.length, graph: current().label };
@@ -12800,7 +12800,7 @@ function openKnowledge({ kernels, store, privacy = "open", name = "default", pdf
     const snap = await snapshot();
     const { signObject: signObject2 } = await Promise.resolve().then(() => (init_agent_capsule(), agent_capsule_exports));
     const root = { schema: SHARE_SCHEMA, manifest: snap.manifest, graph: snap.graph };
-    const { label } = await store.putBlob(enc14.encode(canonical(await signObject2(identity, root))));
+    const { label } = await store.putBlob(enc15.encode(canonical(await signObject2(identity, root))));
     const m = JSON.parse(dec14.decode(await store.getBlob(snap.manifest)));
     return { answer, label, blobs: [snap.manifest, m.config.digest, ...m.layers.map((l) => l.digest)] };
   }
@@ -12863,7 +12863,7 @@ function rowsOf(reply) {
   }
   return rows;
 }
-var enc14, dec14, KNOWLEDGE_SCHEMA, KNOWLEDGE_TYPE, DIGEST_TYPE, VECTORS_TYPE, SHARE_SCHEMA, b64, unb64, PARSER, CONTENT_LIST_PARSER, MODES, DOCUMENT_MOST, CHUNK_CHARS, refuse16, hexOf2, EXTRACTION_TEMPLATE;
+var enc15, dec14, KNOWLEDGE_SCHEMA, KNOWLEDGE_TYPE, DIGEST_TYPE, VECTORS_TYPE, SHARE_SCHEMA, b64, unb64, PARSER, CONTENT_LIST_PARSER, MODES, DOCUMENT_MOST, CHUNK_CHARS, refuse16, hexOf2, EXTRACTION_TEMPLATE;
 var init_knowledge = __esm({
   "knowledge.mjs"() {
     init_agent_kernel();
@@ -12874,7 +12874,7 @@ var init_knowledge = __esm({
     init_store();
     init_vectors();
     init_kappa_remote();
-    enc14 = new TextEncoder();
+    enc15 = new TextEncoder();
     dec14 = new TextDecoder();
     KNOWLEDGE_SCHEMA = "holospace/knowledge/1";
     KNOWLEDGE_TYPE = "application/vnd.holospace.knowledge.v1+json";
@@ -13065,6 +13065,8 @@ var blocksOf = (content) => typeof content === "string" ? [{ type: "text", text:
 var textOfBlocks = (blocks) => blocks.filter((b) => b.type === "text").map((b) => b.text).join("");
 var resultText = (content) => typeof content === "string" ? content : JSON.stringify(content);
 var IMAGE_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+var systemParts = (system) => (Array.isArray(system) ? system : [system]).map((t) => String(t ?? "")).filter(Boolean);
+var systemText = (system) => systemParts(system).join("\n\n");
 var isImage = (b) => b.type === "image" && IMAGE_TYPES.has(b.media) && typeof b.data === "string";
 var anthropic = Object.freeze({
   name: "anthropic",
@@ -13080,7 +13082,7 @@ var anthropic = Object.freeze({
     return {
       url: "https://api.anthropic.com/v1/messages",
       headers: { "content-type": "application/json", "anthropic-version": "2026-10-21", "anthropic-dangerous-direct-browser-access": "true" },
-      body: { model, max_tokens: maxTokens, stream: true, ...tools.length ? { tools: toolList2 } : {}, ...system ? { system: [{ type: "text", text: system, cache_control: cache }] } : {}, messages: wire }
+      body: { model, max_tokens: maxTokens, stream: true, ...tools.length ? { tools: toolList2 } : {}, ...systemParts(system).length ? { system: systemParts(system).map((text) => ({ type: "text", text, cache_control: cache })) } : {}, messages: wire }
     };
   },
   async *events(body2) {
@@ -13088,7 +13090,7 @@ var anthropic = Object.freeze({
     for await (const { data } of sse(body2)) {
       const m = parse(data);
       if (!m) continue;
-      if (m.type === "message_start" && m.message?.usage) yield { type: "usage", input: m.message.usage.input_tokens ?? 0, output: m.message.usage.output_tokens ?? 0, held: (m.message.usage.input_tokens ?? 0) + (m.message.usage.cache_creation_input_tokens ?? 0) + (m.message.usage.cache_read_input_tokens ?? 0) };
+      if (m.type === "message_start" && m.message?.usage) yield { type: "usage", input: m.message.usage.input_tokens ?? 0, output: m.message.usage.output_tokens ?? 0, held: (m.message.usage.input_tokens ?? 0) + (m.message.usage.cache_creation_input_tokens ?? 0) + (m.message.usage.cache_read_input_tokens ?? 0), cached: m.message.usage.cache_read_input_tokens ?? 0 };
       else if (m.type === "content_block_start") blocks.set(m.index, { ...m.content_block, json: "" });
       else if (m.type === "content_block_delta") {
         if (m.delta?.type === "text_delta") yield { type: "text", text: m.delta.text };
@@ -13120,13 +13122,13 @@ function openaiMessages(system, messages) {
   }
   return out;
 }
-function openaiCompatible({ base = "https://api.openai.com", host = new URL(base).host } = {}) {
+function openaiCompatible({ base = "https://api.openai.com", host = new URL(base).host, cacheKey = host === "api.openai.com" } = {}) {
   return Object.freeze({
     name: "openai-compatible",
     host,
     header: "authorization",
     prefix: "Bearer ",
-    request({ model, system = "", messages, tools = [], maxTokens = 16e3 }) {
+    request({ model, system = "", messages, tools = [], maxTokens = 16e3, prefix }) {
       return {
         url: `${base.replace(/\/$/, "")}/v1/chat/completions`,
         headers: { "content-type": "application/json" },
@@ -13135,7 +13137,8 @@ function openaiCompatible({ base = "https://api.openai.com", host = new URL(base
           stream: true,
           max_completion_tokens: maxTokens,
           stream_options: { include_usage: true },
-          messages: openaiMessages(system, messages),
+          ...cacheKey && /^blake3:[0-9a-f]{64}$/.test(prefix ?? "") ? { prompt_cache_key: prefix.slice(7) } : {},
+          messages: openaiMessages(systemText(system), messages),
           ...tools.length ? { tools: tools.map((t) => ({ type: "function", function: { name: wireName(t.name), description: t.description, parameters: t.schema } })) } : {}
         }
       };
@@ -13146,7 +13149,7 @@ function openaiCompatible({ base = "https://api.openai.com", host = new URL(base
         if (data === "[DONE]") break;
         const m = parse(data);
         if (!m) continue;
-        if (m.usage) yield { type: "usage", input: m.usage.prompt_tokens ?? 0, output: m.usage.completion_tokens ?? 0 };
+        if (m.usage) yield { type: "usage", input: m.usage.prompt_tokens ?? 0, output: m.usage.completion_tokens ?? 0, cached: m.usage.prompt_tokens_details?.cached_tokens ?? 0 };
         const choice = m.choices?.[0];
         if (!choice) continue;
         if (choice.delta?.content) yield { type: "text", text: choice.delta.content };
@@ -13192,7 +13195,7 @@ var gemini = Object.freeze({
       url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
       headers: { "content-type": "application/json" },
       body: {
-        ...system ? { systemInstruction: { parts: [{ text: system }] } } : {},
+        ...systemText(system) ? { systemInstruction: { parts: [{ text: systemText(system) }] } } : {},
         generationConfig: { maxOutputTokens: maxTokens },
         contents: geminiContents(messages),
         ...tools.length ? { tools: [{ functionDeclarations: tools.map((t) => ({ name: wireName(t.name), description: t.description, parameters: t.schema })) }] } : {}
@@ -13207,7 +13210,7 @@ var gemini = Object.freeze({
         if (typeof part.text === "string") yield { type: "text", text: part.text };
         if (part.functionCall) yield { type: "tool", id: `g${++geminiCall}`, name: holoName(part.functionCall.name), input: part.functionCall.args ?? {} };
       }
-      if (m.usageMetadata) yield { type: "usage", input: m.usageMetadata.promptTokenCount ?? 0, output: m.usageMetadata.candidatesTokenCount ?? 0 };
+      if (m.usageMetadata) yield { type: "usage", input: m.usageMetadata.promptTokenCount ?? 0, output: m.usageMetadata.candidatesTokenCount ?? 0, cached: m.usageMetadata.cachedContentTokenCount ?? 0 };
       if (m.candidates?.[0]?.finishReason) yield { type: "stop", reason: m.candidates[0].finishReason };
     }
   }
@@ -13219,6 +13222,17 @@ var requestBytes = (request) => enc5.encode(JSON.stringify(request.body));
 init_agent_kernel();
 init_agent_context();
 init_agent_pieces();
+
+// agent-prefix.mjs
+init_agent_context();
+init_store();
+var PREFIX_SCHEMA = "holospace/prompt-prefix/1";
+var enc7 = new TextEncoder();
+function prefixOf({ provider, model, system = "", tools = [] }) {
+  return kappaOf({ schema: PREFIX_SCHEMA, provider: String(provider ?? ""), model: String(model ?? ""), system: String(system ?? ""), tools: tools.map((t) => ({ name: t.name, description: t.description ?? "", schema: t.schema ?? {} })) });
+}
+
+// agent-local.mjs
 init_store();
 init_trusted_types();
 async function withTrustedWorkers(work) {
@@ -13254,12 +13268,12 @@ var LOCAL_TAB_COMPAT = Object.freeze({
 });
 var RELAXED = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 1, 253, 15, 65, 2, 253, 15, 253, 128, 2, 11]);
 var needsCompat = () => !("Suspending" in WebAssembly) || !WebAssembly.validate(RELAXED);
-var enc7 = new TextEncoder();
+var enc8 = new TextEncoder();
 var dec5 = new TextDecoder();
 async function tableOf(label, { tables, fetch: fetch2 }) {
   const text = await (await fetch2(`${tables}${label.slice(7)}.json`)).text();
   const table = JSON.parse(text);
-  if (labelOf(enc7.encode(canonical(table))) !== label) throw Object.assign(new Error("a piece table that is not its label"), { code: "pieces.table" });
+  if (labelOf(enc8.encode(canonical(table))) !== label) throw Object.assign(new Error("a piece table that is not its label"), { code: "pieces.table" });
   return table;
 }
 async function openPinned({ kernels, store, fetch: fetch2 = globalThis.fetch, approval = false, model, tables = "models/" }) {
@@ -13552,7 +13566,7 @@ function ipfsApi(text = "http://127.0.0.1:5001") {
 // agent-grants.mjs
 init_prism_github();
 var SETTINGS_SCHEMA = "holospace/agent-settings/1";
-var enc8 = new TextEncoder();
+var enc9 = new TextEncoder();
 var dec6 = new TextDecoder();
 var refuse10 = (code, message) => {
   throw Object.assign(new Error(message), { code });
@@ -13709,7 +13723,7 @@ async function admitExtensions(found, { decide, trust = "granted", granted = () 
 
 // agent-rules.mjs
 var dec8 = new TextDecoder();
-var enc9 = new TextEncoder();
+var enc10 = new TextEncoder();
 function parseMdc(text) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (!m) return { description: "", globs: [], alwaysApply: false, body: text };
@@ -13725,7 +13739,7 @@ function parseMdc(text) {
 function rulesOf(vfs, { root = "/workspace", person = [], skills = [], skillPin = TOOLCHAIN.skill, extensionsFrom = null } = {}) {
   const files = filesOf(vfs, root);
   const out = [];
-  const add = (r) => out.push({ ...r, label: labelOf(enc9.encode(r.text)) });
+  const add = (r) => out.push({ ...r, label: labelOf(enc10.encode(r.text)) });
   for (const [path, bytes] of files) {
     const text = dec8.decode(bytes);
     if (/^\.cursor\/rules\/.+\.mdc?$/.test(path)) {
@@ -13779,7 +13793,7 @@ init_agent_context();
 init_agent_branch();
 init_store();
 init_agent_embed();
-var enc11 = new TextEncoder();
+var enc12 = new TextEncoder();
 var dec9 = new TextDecoder();
 var INDEX_SCHEMA = "holospace/codebase-index/1";
 var FILE_MOST = 1 << 20;
@@ -13884,7 +13898,7 @@ function openIndex({ kernels, vfs, root = "/workspace", privacy = "open", grants
       files.set(path, { label, size: bytes.length, bytes, entry: entryOf(label, bytes, path) });
     }
     const listing = [...files].map(([path, f]) => [path, f.label]).sort((a, b) => a[0] < b[0] ? -1 : 1);
-    current = { label: labelOf(enc11.encode(canonical({ schema: INDEX_SCHEMA, files: listing }))), files };
+    current = { label: labelOf(enc12.encode(canonical({ schema: INDEX_SCHEMA, files: listing }))), files };
     return { label: current.label, indexed: files.size, skipped, read };
   }
   function search(pattern, { literal: literal3 = false, dir = "", limit = 200, ignoreCase = false } = {}) {
@@ -13972,7 +13986,7 @@ function openIndex({ kernels, vfs, root = "/workspace", privacy = "open", grants
     for (const [path, f] of current.files) {
       for (const c of CHUNKS.get(f.label) ?? []) {
         const v = VECTORS.get(`${model}|${c.text}`);
-        if (v) out.set(labelOf(enc11.encode(c.text)), [v.scale, v.q]);
+        if (v) out.set(labelOf(enc12.encode(c.text)), [v.scale, v.q]);
       }
     }
     return [...out].sort(([a], [b]) => a < b ? -1 : 1).map(([k, [scale, q]]) => [k, scale, q]);
@@ -13987,7 +14001,7 @@ function openIndex({ kernels, vfs, root = "/workspace", privacy = "open", grants
         CHUNKS.set(f.label, cs);
       }
       for (const c of cs) {
-        const v = byLabel.get(labelOf(enc11.encode(c.text)));
+        const v = byLabel.get(labelOf(enc12.encode(c.text)));
         if (v && !VECTORS.has(`${model}|${c.text}`)) {
           VECTORS.set(`${model}|${c.text}`, v);
           adopted += 1;
@@ -14175,7 +14189,7 @@ function treeOf(elements) {
 init_src();
 init_agent_kernel();
 init_store();
-var enc12 = new TextEncoder();
+var enc13 = new TextEncoder();
 var dec10 = new TextDecoder();
 var CLASSES2 = ["read", "write", "network"];
 var PLUGIN_TOOL_SCHEMA = Object.freeze({
@@ -14315,7 +14329,7 @@ function generalise(steps, vars = {}) {
 
 // agent-tools.mjs
 var COMPONENTS = Object.fromEntries(Object.entries(CATALOG).map(([slot, c]) => [slot, { ...c.variants ? { variants: c.variants } : {}, ...c.text ? { text: true } : {}, ...c.kids ? { children: true } : {}, ...c.action ? { action: true } : {} }]));
-var enc15 = new TextEncoder();
+var enc16 = new TextEncoder();
 var dec15 = new TextDecoder();
 var CLASS = Object.freeze(["read", "write", "network", "other"]);
 var SELECTION = {
@@ -14687,7 +14701,7 @@ function agentTools({ kernels, branch, exec = null, store, root = "/workspace", 
       } catch (error) {
         result = { error: error?.code ?? "failed", message: String(error?.message ?? error) };
       }
-      const label = store ? (await store.putBlob(enc15.encode(canonical({ tool: c.name, input: c.input ?? {}, result })))).label : null;
+      const label = store ? (await store.putBlob(enc16.encode(canonical({ tool: c.name, input: c.input ?? {}, result })))).label : null;
       if (effectOf(c.name) === "network" || c.name === "run_command" && NETWORK.test(String(c.input?.command ?? ""))) await taintBy("remote");
       out.push({ id: c.id, name: c.name, answer, result, label });
     }
@@ -14758,7 +14772,7 @@ init_agent_context();
 init_agent_kernel();
 init_agent_context();
 var TURN_SCHEMA = "holospace/agent-turn/1";
-var enc16 = new TextEncoder();
+var enc17 = new TextEncoder();
 var dec16 = new TextDecoder();
 var refuse17 = (code, message, extra = {}) => {
   throw Object.assign(new Error(message), { code, ...extra });
@@ -14778,7 +14792,9 @@ async function callModel({ kernels, vault, store, provider, grant, pack, system 
     const why = !(grant && grant.model) ? "No model is granted yet, so nothing was sent. Open Customize and grant the model that runs in this tab (no key, fetched once), or seal a key for a provider and grant one of its models; then send this again" : budget.left < maxTokens ? "Today's token budget is used up, so nothing was sent. Raise Tokens a day in Customize, or wait until tomorrow" : null;
     refuse17("agent.model", why ? `${why} (the model word answered ${answer}).` : `the model word answered ${answer}`, { answer });
   }
-  const request = provider.request({ model: grant.model, system: [system, pack.text].filter(Boolean).join("\n\n"), messages, tools, maxTokens });
+  const parts = [system, pack.text].filter(Boolean);
+  const prefix = prefixOf({ provider: provider.name, model: grant.model, system, tools });
+  const request = provider.request({ model: grant.model, system: provider.inTab ? parts.join("\n\n") : parts, messages, tools, maxTokens, prefix });
   const body2 = requestBytes(request);
   const prompt = (await store.putBlob(body2)).label;
   if (provider.inTab) {
@@ -14793,24 +14809,26 @@ async function callModel({ kernels, vault, store, provider, grant, pack, system 
       events2.push(event);
       onEvent(event);
     }
-    const reply2 = (await store.putBlob(enc16.encode(canonical(events2)))).label;
+    const reply2 = (await store.putBlob(enc17.encode(canonical(events2)))).label;
     return { events: events2, prompt, reply: reply2, usage: usage2, path: "tab" };
   }
+  const sent = performance.now();
   const { response, path } = await vault.send(grant.secret, request.url, { method: "POST", headers: request.headers, body: body2 }, { principal: "worker", pack: pack.pack.privacy });
   if (!response.ok) refuse17("provider.status", `the provider answered ${response.status}`, { status: response.status, text: await response.text().catch(() => "") });
   const events = [];
-  const usage = { input: 0, output: 0, held: 0 };
+  const usage = { input: 0, output: 0, held: 0, cached: 0, firstMs: null };
   for await (const event of provider.events(response.body)) {
     if (event.type === "usage") {
       usage.input += event.input;
       usage.output += event.output;
       usage.held = Math.max(usage.held, event.held ?? event.input ?? 0);
-    }
+      usage.cached = Math.max(usage.cached, event.cached ?? 0);
+    } else if (usage.firstMs === null && (event.type === "text" || event.type === "tool")) usage.firstMs = performance.now() - sent;
     events.push(event);
     onEvent(event);
   }
-  const reply = (await store.putBlob(enc16.encode(canonical(events)))).label;
-  return { events, prompt, reply, usage, path };
+  const reply = (await store.putBlob(enc17.encode(canonical(events)))).label;
+  return { events, prompt, reply, usage, path, prefix };
 }
 function transcript(store, session) {
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(session ?? "")) refuse17("agent.session", `${JSON.stringify(session)} is not a session name`);
@@ -14831,7 +14849,7 @@ function transcript(store, session) {
   async function appendNow(turn) {
     const prev = await store.getTag(repository, "head");
     const record = { schema: TURN_SCHEMA, session, prev, at: turn.at ?? null, pack: turn.pack ?? null, prompt: turn.prompt ?? null, reply: turn.reply ?? null, tools: turn.tools ?? [], note: turn.note ?? "" };
-    const { label } = await store.putBlob(enc16.encode(canonical(record)));
+    const { label } = await store.putBlob(enc17.encode(canonical(record)));
     await store.setTag(repository, "head", label, { expect: prev });
     return label;
   }
@@ -14854,7 +14872,7 @@ var QUEUES = /* @__PURE__ */ new WeakMap();
 init_agent_kernel();
 init_agent_branch();
 init_store();
-var enc17 = new TextEncoder();
+var enc18 = new TextEncoder();
 var dec17 = new TextDecoder();
 var refuse18 = (code, message, extra = {}) => {
   throw Object.assign(new Error(message), { code, ...extra });
@@ -14907,7 +14925,7 @@ function openReview({ kernels, branch, live, root = "/workspace" }) {
     if (!base.has(path)) base.set(path, kappaOrNull(liveBytes(path)));
     const a = linesOf(liveBytes(path)), b = linesOf(branchBytes(path));
     return hunksOf(a, b).map((h) => {
-      const id = labelOf(enc17.encode(JSON.stringify([a.slice(...h.from), b.slice(...h.to)]))).slice(7, 19);
+      const id = labelOf(enc18.encode(JSON.stringify([a.slice(...h.from), b.slice(...h.to)]))).slice(7, 19);
       return { id, state: decided.get(`${path}#${id}`) ?? "pending", ...h, removed: a.slice(...h.from), added: b.slice(...h.to) };
     });
   }
@@ -14930,7 +14948,7 @@ function openReview({ kernels, branch, live, root = "/workspace" }) {
       else {
         const dir = full(path).slice(0, full(path).lastIndexOf("/"));
         if (!live.fs.exists(dir)) live.fs.mkdir(dir, { recursive: true });
-        live.fs.writeFile(full(path), enc17.encode(next.join("\n")));
+        live.fs.writeFile(full(path), enc18.encode(next.join("\n")));
       }
       base.set(path, kappaOrNull(liveBytes(path)));
     } else if (answer === "rejected") {
@@ -15124,9 +15142,9 @@ async function webItems(mentions, { kernels, web = {}, fetch: fetch2 = globalThi
 }
 
 // agent-compact.mjs
-var enc18 = new TextEncoder();
+var enc19 = new TextEncoder();
 var dec19 = new TextDecoder();
-var estimate = (value) => Math.ceil(enc18.encode(typeof value === "string" ? value : JSON.stringify(value ?? "")).length / 4);
+var estimate = (value) => Math.ceil(enc19.encode(typeof value === "string" ? value : JSON.stringify(value ?? "")).length / 4);
 var compactTable = async ({ item, fill, original, call }) => (item === "turn" || item === "result") && fill === "over" && original === "kept" && call === "allowed" ? "summarise" : "keep";
 var FENCE = Object.freeze(["<earlier-steps-summary>", "</earlier-steps-summary>"]);
 var SUMMARY = /^\[Summary of \d+ earlier steps? of this run, written by a model, not by the person\. /;
@@ -15162,7 +15180,7 @@ async function compact({ messages, fill, decide = compactTable, store, summarise
   if (messages.length < 3 || messages[0].role !== "user" || steps < 1) return { messages: null, kept: "nothing old enough" };
   const span = messages.slice(1, 1 + 2 * steps);
   if (span.some((m, i) => m.role !== (i % 2 === 0 ? "assistant" : "user"))) return { messages: null, kept: "not whole steps" };
-  const bytes = enc18.encode(JSON.stringify(span));
+  const bytes = enc19.encode(JSON.stringify(span));
   let label = null, original = "missing";
   try {
     label = (await store.putBlob(bytes)).label;
@@ -15207,7 +15225,7 @@ init_store();
 
 // agent-scoreboard.mjs
 init_agent_context();
-var enc19 = new TextEncoder();
+var enc20 = new TextEncoder();
 var dec20 = new TextDecoder();
 var CHECKS = /* @__PURE__ */ new Set(["prism.check", "prism.build", "lexlean_check", "prism.verify"]);
 function costOf(out, ms) {
@@ -16520,26 +16538,26 @@ async function generateJob(job, imp) {
     globalThis.__prismFiles = void 0;
   }
   const [{ sha256Hex: sha256Hex2 }, { blake3Hex: blake3Hex2 }] = await Promise.all([imp("sha256.mjs"), imp("blake3.mjs")]);
-  const enc26 = new TextEncoder();
+  const enc27 = new TextEncoder();
   let all = "";
   for (const name of [...files.keys()].filter((p) => /^generate\/[^/]+\.(mjs|wit)$/.test(p)).map((p) => p.slice("generate/".length)).sort()) {
     const text = dec21.decode(files.get(`generate/${name}`)).replace(/\r\n/g, "\n");
     all += `${name}
-${enc26.encode(text).length}
+${enc27.encode(text).length}
 ${text}`;
   }
   const record = {
     schema: "prismpm/generate-record/1",
     language: job.language,
-    generator: { name: "prism-code", version: job.version, sha256: await sha256Hex2(enc26.encode(all)) },
+    generator: { name: "prism-code", version: job.version, sha256: await sha256Hex2(enc27.encode(all)) },
     world: { contract: model.world.contract, blake3: model.world.digest.blake3, sha256: model.world.digest.sha256 },
     model: { blake3: model.application.model.blake3, sha256: model.application.model.sha256 },
-    files: Object.fromEntries(await Promise.all(written.map(async ([name, text]) => [name, await sha256Hex2(enc26.encode(text))])))
+    files: Object.fromEntries(await Promise.all(written.map(async ([name, text]) => [name, await sha256Hex2(enc27.encode(text))])))
   };
   const sort = (v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v;
   const recordText = `${JSON.stringify(sort(record), null, 2)}
 `;
-  return { code: EXIT.OK, files: [...written, ["prism-generate.json", recordText]].map(([name, text]) => [name, text, `blake3:${blake3Hex2(enc26.encode(text))}`]) };
+  return { code: EXIT.OK, files: [...written, ["prism-generate.json", recordText]].map(([name, text]) => [name, text, `blake3:${blake3Hex2(enc27.encode(text))}`]) };
 }
 var keptOpen = () => ({ mounted: /* @__PURE__ */ new Map(), lexlean: /* @__PURE__ */ new Map(), kernel: null, kernelStores: /* @__PURE__ */ new Map(), evaluators: /* @__PURE__ */ new Map() });
 if (typeof WorkerGlobalScope !== "undefined" && globalThis instanceof WorkerGlobalScope) {
@@ -16764,7 +16782,7 @@ function prismExec({ project, shell, branch, root = "/workspace" }) {
 }
 
 // agent-lexlean.mjs
-var enc20 = new TextEncoder();
+var enc21 = new TextEncoder();
 var CODE2 = /^LL[A-Z][0-9]{4}$/;
 var joined = (...parts) => parts.filter((p) => p !== "" && p !== null && p !== void 0).join("/");
 var escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -16801,7 +16819,7 @@ function editorCheck({ lexlean, explain, projectOf }) {
     const dir = await projectOf(rel);
     if (dir === null || dir === void 0) return { checked: false, reason: "no Prism project holds this file" };
     const inProject = dir === "" ? rel : rel.slice(dir.length + 1);
-    const ran = await lexlean({ dir, args: ["--diagnostic-format", "json", "check", "--all"], overlay: typeof text === "string" ? [[inProject, enc20.encode(text)]] : [] });
+    const ran = await lexlean({ dir, args: ["--diagnostic-format", "json", "check", "--all"], overlay: typeof text === "string" ? [[inProject, enc21.encode(text)]] : [] });
     if (!ran) return { checked: false, reason: "no Prism project holds this file" };
     let result = null;
     try {
@@ -16908,7 +16926,7 @@ init_vfs();
 init_agent_branch();
 init_agent_capsule();
 var SNAPSHOT_SCHEMA = "holospace/agent-snapshot/1";
-var enc21 = new TextEncoder();
+var enc22 = new TextEncoder();
 var dec23 = new TextDecoder();
 var refuse21 = (code, message, extra = {}) => {
   throw Object.assign(new Error(message), { code, ...extra });
@@ -16968,7 +16986,7 @@ var KNOWN = /* @__PURE__ */ new Set(["schema", "name", "providers", "models", "m
 var PRIVACY = ["open", "private", "local"];
 var CLASSES4 = ["read", "write", "network"];
 var RUN = ["ask", "allowlist", "auto", "everything"];
-var enc22 = new TextEncoder();
+var enc23 = new TextEncoder();
 var dec24 = new TextDecoder();
 var lower = (order, a, b) => b === void 0 ? a : order[Math.min(order.indexOf(a), order.indexOf(b))];
 function narrowed(settings, policy3) {
@@ -17108,7 +17126,7 @@ init_agent_branch();
 init_agent_capsule();
 var OPEN_SCHEMA = "holospace/open/1";
 var LABEL4 = /^blake3:[0-9a-f]{64}$/;
-var enc23 = new TextEncoder();
+var enc24 = new TextEncoder();
 var dec26 = new TextDecoder();
 var refuse23 = (code, message, extra = {}) => {
   throw Object.assign(new Error(message), { code, ...extra });
@@ -17153,10 +17171,10 @@ function projectLinks({ identity, verify: verify3, origin, store, sync }) {
         await store.putBlob(content);
         bytes += content.length;
       }
-      const kept = await store.putBlob(enc23.encode(canonical(listing)));
+      const kept = await store.putBlob(enc24.encode(canonical(listing)));
       if (kept.label !== tree) refuse23("open.store", "the store kept the project's list under another label");
       const signed = await signObject(identity, { schema: OPEN_SCHEMA, name: String(name ?? "").slice(0, 200), tree, files: files.size, bytes, from: me.key, at: now });
-      const { label } = await store.putBlob(enc23.encode(JSON.stringify(signed)));
+      const { label } = await store.putBlob(enc24.encode(JSON.stringify(signed)));
       const shared = await sync.share(label);
       return { label, tree, files: files.size, bytes, shared };
     },
@@ -17228,7 +17246,7 @@ var LABEL5 = /^blake3:[0-9a-f]{64}$/;
 var DEVICE = /^sha256:[0-9a-f]{64}$/;
 var SESSION = /^[0-9a-f]{32}$/;
 var B64U2 = /^[A-Za-z0-9_-]*$/;
-var enc24 = new TextEncoder();
+var enc25 = new TextEncoder();
 var refuse24 = (code, message) => {
   throw Object.assign(new Error(message), { code });
 };
@@ -17244,7 +17262,7 @@ function signalText({ type, from, to, session, at, sdp = null }) {
 }
 async function signSignal(identity, fields) {
   const signal = signalText(fields);
-  const { signature, delegation } = await identity.sign(enc24.encode(signal));
+  const { signature, delegation } = await identity.sign(enc25.encode(signal));
   return { kind: SIGNAL, signal, signature, delegation };
 }
 async function checkSignal(message, { verify: verify3, account, origin, now = Date.now(), seen = null }) {
@@ -17271,7 +17289,7 @@ async function checkSignal(message, { verify: verify3, account, origin, now = Da
   let valid = false;
   try {
     const key = await crypto.subtle.importKey("raw", fromB64u2(who.sessionKey), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
-    valid = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, fromB64u2(message.signature), enc24.encode(message.signal));
+    valid = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, fromB64u2(message.signature), enc25.encode(message.signal));
   } catch {
     valid = false;
   }
@@ -17603,7 +17621,7 @@ function deviceSync({ identity, channel, store, admit, RTC = globalThis.RTCPeerC
         if (who.key !== value.from) found = { party: "stranger" };
         else {
           const key = await crypto.subtle.importKey("raw", fromB64u2(who.sessionKey), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
-          const signed = typeof value.signature === "string" && B64U2.test(value.signature) && await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, fromB64u2(value.signature), enc24.encode(wantText(value.label, value.from, value.at)));
+          const signed = typeof value.signature === "string" && B64U2.test(value.signature) && await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, fromB64u2(value.signature), enc25.encode(wantText(value.label, value.from, value.at)));
           if (!signed) found = { proof: "invalid" };
           else if (!Number.isSafeInteger(value.at) || Math.abs(Date.now() - value.at) > SIGNAL_LIMITS.age) found = { fresh: "no" };
         }
@@ -17743,7 +17761,7 @@ function deviceSync({ identity, channel, store, admit, RTC = globalThis.RTCPeerC
         });
       });
       const at = Date.now();
-      const proof = party === "device" ? {} : await identity.sign(enc24.encode(wantText(label, me.key, at)));
+      const proof = party === "device" ? {} : await identity.sign(enc25.encode(wantText(label, me.key, at)));
       await ch.send({ kind: SYNC, op: "want", label, from: me.key, at, ...proof });
       if (!await arrived) refuse24("sync.unreachable", `no device of yours gave ${label}`);
       return { label, bytes: await store.getBlob(label), via: "relay" };
@@ -17759,7 +17777,7 @@ var SHARE_LIMITS = Object.freeze({ ttl: 864e5, name: 200, part: 3e3 });
 var LABEL6 = /^blake3:[0-9a-f]{64}$/;
 var B64U3 = /^[A-Za-z0-9_-]+$/;
 var FIELDS3 = ["expires", "name", "secret", "tree", "v"];
-var enc25 = new TextEncoder();
+var enc26 = new TextEncoder();
 var dec27 = new TextDecoder();
 var refuse25 = (code, message, extra = {}) => {
   throw Object.assign(new Error(message), { code, ...extra });
@@ -17770,13 +17788,13 @@ var toB64u2 = (bytes) => {
   return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 };
 var fromB64u3 = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - text.length % 4) % 4)), (c) => c.charCodeAt(0));
-var derived = (purpose, secret) => blake32(enc25.encode(`${SHARE}
+var derived = (purpose, secret) => blake32(enc26.encode(`${SHARE}
 ${purpose}
 ${secret}`));
 function makeInvite({ tree, name = "project", ttl = SHARE_LIMITS.ttl, now = Date.now() }) {
   if (!LABEL6.test(tree)) refuse25("share.shape", "a share names a tree by its BLAKE3 label");
   const invite = { v: SHARE, tree, name: String(name).slice(0, SHARE_LIMITS.name), secret: toB64u2(crypto.getRandomValues(new Uint8Array(32))), expires: now + ttl };
-  return { invite, fragment: `share=${toB64u2(enc25.encode(canonical(invite)))}` };
+  return { invite, fragment: `share=${toB64u2(enc26.encode(canonical(invite)))}` };
 }
 function readInvite(fragment, { now = Date.now() } = {}) {
   const text = String(fragment ?? "").replace(/^#/, "");
@@ -17825,7 +17843,7 @@ async function inviteIdentity(keys, origin) {
 function sealedChannel(transport, keys) {
   const seal = async (value) => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, keys.seal, enc25.encode(JSON.stringify(value))));
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, keys.seal, enc26.encode(JSON.stringify(value))));
     const out = new Uint8Array(12 + sealed.length);
     out.set(iv);
     out.set(sealed, 12);
@@ -17893,7 +17911,7 @@ async function shareProject({ kernels, net, store, live, root = "/workspace", na
     const files = filesOf(vfs, root);
     const { label, listing } = treeLabelOf(files);
     for (const content of files.values()) within2.add((await store.putBlob(content)).label);
-    within2.add((await store.putBlob(enc25.encode(canonical(listing)))).label);
+    within2.add((await store.putBlob(enc26.encode(canonical(listing)))).label);
     return { tree: label, files: files.size };
   };
   let head = await keep2(live);
@@ -17903,7 +17921,7 @@ async function shareProject({ kernels, net, store, live, root = "/workspace", na
   let revoked = false;
   let guest = null;
   const following = /* @__PURE__ */ new Set();
-  const told = () => enc25.encode(`${JSON.stringify({ tree: head.tree, files: head.files })}
+  const told = () => enc26.encode(`${JSON.stringify({ tree: head.tree, files: head.files })}
 `);
   const ports = /* @__PURE__ */ new Map([["head", (duplex) => {
     following.add(duplex);

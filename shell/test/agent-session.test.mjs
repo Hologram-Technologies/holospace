@@ -43,8 +43,8 @@ test("chat answers about the named files, and the turn is kept by its κ", async
   const { s, sent } = await world([textReply("Moves are legal on empty squares.")]);
   const out = await s.chat("When is a move legal?", { files: ["app/src/Game.lex.tex", ".env"] });
   assert.equal(out.answer, "Moves are legal on empty squares.");
-  assert.ok(sent[0].system[0].text.includes("square is empty"));
-  assert.deepEqual(sent[0].system[0].cache_control, { type: "ephemeral" }, "the system prefix is a cache breakpoint");
+  assert.ok(sent[0].system.at(-1).text.includes("square is empty"), "the pack is the last system block");
+  assert.ok(sent[0].system.every((b) => b.cache_control?.type === "ephemeral"), "each system block is a cache breakpoint");
   assert.deepEqual(out.refused.map((r) => r.name), [".env"]);
   assert.equal((await s.transcript.read()).at(-1).label, out.turn);
 });

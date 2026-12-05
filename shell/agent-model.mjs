@@ -7,6 +7,7 @@
 // previous turn's κ, so a transcript is a chain anyone holding its head can read back and check.
 import { ask } from "./agent-kernel.mjs";
 import { canonical } from "./agent-context.mjs";
+import { prefixOf } from "./agent-prefix.mjs";
 import { requestBytes } from "./agent-providers.mjs";
 
 export const TURN_SCHEMA = "holospace/agent-turn/1";
@@ -17,7 +18,8 @@ const refuse = (code, message, extra = {}) => { throw Object.assign(new Error(me
 /**
  * `grant` is the person's grant for this model in this holospace: { model, secret, providerClass: "standard" |
  * "noretention" }, or null. `budget` is { left } in tokens. `pack` is buildPack's result. Calls `onEvent` for each event
- * as it streams; gives { events, prompt, reply, usage, path }.
+ * as it streams; gives { events, prompt, reply, usage, path, prefix }: `prefix` is the κ of the request's stable
+ * prefix, `usage.cached` what the provider read of it from its cache.
  */
 export async function callModel({ kernels, vault, store, provider, grant, pack, system = "", messages, tools = [], budget = { left: Infinity }, maxTokens = 16000, onEvent = () => {} }) {
   const answer = await ask(kernels, "model", {
@@ -37,7 +39,12 @@ export async function callModel({ kernels, vault, store, provider, grant, pack, 
       : null;
     refuse("agent.model", why ? `${why} (the model word answered ${answer}).` : `the model word answered ${answer}`, { answer });
   }
-  const request = provider.request({ model: grant.model, system: [system, pack.text].filter(Boolean).join("\n\n"), messages, tools, maxTokens });
+  // The system text and the pack go as two parts, the stable one first, and the stable prefix (tools, instructions,
+  // rules) is named by its κ, so a provider's prefix cache holds it across packs (agent-prefix.mjs). The model in the
+  // tab has no such cache and reads one text.
+  const parts = [system, pack.text].filter(Boolean);
+  const prefix = prefixOf({ provider: provider.name, model: grant.model, system, tools });
+  const request = provider.request({ model: grant.model, system: provider.inTab ? parts.join("\n\n") : parts, messages, tools, maxTokens, prefix });
   const body = requestBytes(request);
   const prompt = (await store.putBlob(body)).label;
   // In the tab: nothing is sent; the prompt kept by its label above is run here, and its events kept as a provider's.
@@ -52,18 +59,21 @@ export async function callModel({ kernels, vault, store, provider, grant, pack, 
     const reply = (await store.putBlob(enc.encode(canonical(events)))).label;
     return { events, prompt, reply, usage, path: "tab" };
   }
+  const sent = performance.now();
   const { response, path } = await vault.send(grant.secret, request.url, { method: "POST", headers: request.headers, body }, { principal: "worker", pack: pack.pack.privacy });
   if (!response.ok) refuse("provider.status", `the provider answered ${response.status}`, { status: response.status, text: await response.text().catch(() => "") });
   const events = [];
   // `held`: every token the request put in the window, those read from the provider's cache included (the ring).
-  const usage = { input: 0, output: 0, held: 0 };
+  // `cached`: tokens the provider read from its prefix cache; `firstMs`: from send to the first text or tool call.
+  const usage = { input: 0, output: 0, held: 0, cached: 0, firstMs: null };
   for await (const event of provider.events(response.body)) {
-    if (event.type === "usage") { usage.input += event.input; usage.output += event.output; usage.held = Math.max(usage.held, event.held ?? event.input ?? 0); }
+    if (event.type === "usage") { usage.input += event.input; usage.output += event.output; usage.held = Math.max(usage.held, event.held ?? event.input ?? 0); usage.cached = Math.max(usage.cached, event.cached ?? 0); }
+    else if (usage.firstMs === null && (event.type === "text" || event.type === "tool")) usage.firstMs = performance.now() - sent;
     events.push(event);
     onEvent(event);
   }
   const reply = (await store.putBlob(enc.encode(canonical(events)))).label;
-  return { events, prompt, reply, usage, path };
+  return { events, prompt, reply, usage, path, prefix };
 }
 
 /**

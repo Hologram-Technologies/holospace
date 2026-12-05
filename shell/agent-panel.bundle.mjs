@@ -670,6 +670,7 @@ __export(agent_providers_exports, {
   openaiMessages: () => openaiMessages,
   requestBytes: () => requestBytes,
   sse: () => sse,
+  systemParts: () => systemParts,
   wireName: () => wireName
 });
 async function* sse(body) {
@@ -710,13 +711,13 @@ function openaiMessages(system, messages) {
   }
   return out;
 }
-function openaiCompatible({ base = "https://api.openai.com", host = new URL(base).host } = {}) {
+function openaiCompatible({ base = "https://api.openai.com", host = new URL(base).host, cacheKey = host === "api.openai.com" } = {}) {
   return Object.freeze({
     name: "openai-compatible",
     host,
     header: "authorization",
     prefix: "Bearer ",
-    request({ model, system = "", messages, tools = [], maxTokens = 16e3 }) {
+    request({ model, system = "", messages, tools = [], maxTokens = 16e3, prefix }) {
       return {
         url: `${base.replace(/\/$/, "")}/v1/chat/completions`,
         headers: { "content-type": "application/json" },
@@ -725,7 +726,8 @@ function openaiCompatible({ base = "https://api.openai.com", host = new URL(base
           stream: true,
           max_completion_tokens: maxTokens,
           stream_options: { include_usage: true },
-          messages: openaiMessages(system, messages),
+          ...cacheKey && /^blake3:[0-9a-f]{64}$/.test(prefix ?? "") ? { prompt_cache_key: prefix.slice(7) } : {},
+          messages: openaiMessages(systemText(system), messages),
           ...tools.length ? { tools: tools.map((t) => ({ type: "function", function: { name: wireName(t.name), description: t.description, parameters: t.schema } })) } : {}
         }
       };
@@ -736,7 +738,7 @@ function openaiCompatible({ base = "https://api.openai.com", host = new URL(base
         if (data === "[DONE]") break;
         const m = parse(data);
         if (!m) continue;
-        if (m.usage) yield { type: "usage", input: m.usage.prompt_tokens ?? 0, output: m.usage.completion_tokens ?? 0 };
+        if (m.usage) yield { type: "usage", input: m.usage.prompt_tokens ?? 0, output: m.usage.completion_tokens ?? 0, cached: m.usage.prompt_tokens_details?.cached_tokens ?? 0 };
         const choice = m.choices?.[0];
         if (!choice) continue;
         if (choice.delta?.content) yield { type: "text", text: choice.delta.content };
@@ -771,7 +773,7 @@ function geminiContents(messages) {
   }
   return out;
 }
-var enc3, dec3, refuse2, wireName, holoName, parse, blocksOf, textOfBlocks, resultText, IMAGE_TYPES, isImage, anthropic, geminiCall, gemini, featherless, requestBytes;
+var enc3, dec3, refuse2, wireName, holoName, parse, blocksOf, textOfBlocks, resultText, IMAGE_TYPES, systemParts, systemText, isImage, anthropic, geminiCall, gemini, featherless, requestBytes;
 var init_agent_providers = __esm({
   "agent-providers.mjs"() {
     enc3 = new TextEncoder();
@@ -792,6 +794,8 @@ var init_agent_providers = __esm({
     textOfBlocks = (blocks) => blocks.filter((b) => b.type === "text").map((b) => b.text).join("");
     resultText = (content) => typeof content === "string" ? content : JSON.stringify(content);
     IMAGE_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+    systemParts = (system) => (Array.isArray(system) ? system : [system]).map((t) => String(t ?? "")).filter(Boolean);
+    systemText = (system) => systemParts(system).join("\n\n");
     isImage = (b) => b.type === "image" && IMAGE_TYPES.has(b.media) && typeof b.data === "string";
     anthropic = Object.freeze({
       name: "anthropic",
@@ -807,7 +811,7 @@ var init_agent_providers = __esm({
         return {
           url: "https://api.anthropic.com/v1/messages",
           headers: { "content-type": "application/json", "anthropic-version": "2026-10-21", "anthropic-dangerous-direct-browser-access": "true" },
-          body: { model, max_tokens: maxTokens, stream: true, ...tools.length ? { tools: toolList } : {}, ...system ? { system: [{ type: "text", text: system, cache_control: cache }] } : {}, messages: wire }
+          body: { model, max_tokens: maxTokens, stream: true, ...tools.length ? { tools: toolList } : {}, ...systemParts(system).length ? { system: systemParts(system).map((text) => ({ type: "text", text, cache_control: cache })) } : {}, messages: wire }
         };
       },
       async *events(body) {
@@ -815,7 +819,7 @@ var init_agent_providers = __esm({
         for await (const { data } of sse(body)) {
           const m = parse(data);
           if (!m) continue;
-          if (m.type === "message_start" && m.message?.usage) yield { type: "usage", input: m.message.usage.input_tokens ?? 0, output: m.message.usage.output_tokens ?? 0, held: (m.message.usage.input_tokens ?? 0) + (m.message.usage.cache_creation_input_tokens ?? 0) + (m.message.usage.cache_read_input_tokens ?? 0) };
+          if (m.type === "message_start" && m.message?.usage) yield { type: "usage", input: m.message.usage.input_tokens ?? 0, output: m.message.usage.output_tokens ?? 0, held: (m.message.usage.input_tokens ?? 0) + (m.message.usage.cache_creation_input_tokens ?? 0) + (m.message.usage.cache_read_input_tokens ?? 0), cached: m.message.usage.cache_read_input_tokens ?? 0 };
           else if (m.type === "content_block_start") blocks.set(m.index, { ...m.content_block, json: "" });
           else if (m.type === "content_block_delta") {
             if (m.delta?.type === "text_delta") yield { type: "text", text: m.delta.text };
@@ -841,7 +845,7 @@ var init_agent_providers = __esm({
           url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
           headers: { "content-type": "application/json" },
           body: {
-            ...system ? { systemInstruction: { parts: [{ text: system }] } } : {},
+            ...systemText(system) ? { systemInstruction: { parts: [{ text: systemText(system) }] } } : {},
             generationConfig: { maxOutputTokens: maxTokens },
             contents: geminiContents(messages),
             ...tools.length ? { tools: [{ functionDeclarations: tools.map((t) => ({ name: wireName(t.name), description: t.description, parameters: t.schema })) }] } : {}
@@ -856,7 +860,7 @@ var init_agent_providers = __esm({
             if (typeof part.text === "string") yield { type: "text", text: part.text };
             if (part.functionCall) yield { type: "tool", id: `g${++geminiCall}`, name: holoName(part.functionCall.name), input: part.functionCall.args ?? {} };
           }
-          if (m.usageMetadata) yield { type: "usage", input: m.usageMetadata.promptTokenCount ?? 0, output: m.usageMetadata.candidatesTokenCount ?? 0 };
+          if (m.usageMetadata) yield { type: "usage", input: m.usageMetadata.promptTokenCount ?? 0, output: m.usageMetadata.candidatesTokenCount ?? 0, cached: m.usageMetadata.cachedContentTokenCount ?? 0 };
           if (m.candidates?.[0]?.finishReason) yield { type: "stop", reason: m.candidates[0].finishReason };
         }
       }
@@ -897,10 +901,10 @@ var init_prism_github = __esm({
 });
 
 // vfs.mjs
-var enc8;
+var enc9;
 var init_vfs = __esm({
   "vfs.mjs"() {
-    enc8 = new TextEncoder();
+    enc9 = new TextEncoder();
   }
 });
 
@@ -931,7 +935,7 @@ var init_source_kind = __esm({
 });
 
 // agent-branch.mjs
-var enc9, dec6;
+var enc10, dec6;
 var init_agent_branch = __esm({
   "agent-branch.mjs"() {
     init_vfs();
@@ -941,18 +945,18 @@ var init_agent_branch = __esm({
     init_door();
     init_source_kind();
     init_source_kind();
-    enc9 = new TextEncoder();
+    enc10 = new TextEncoder();
     dec6 = new TextDecoder();
   }
 });
 
 // agent-embed.mjs
-var enc11;
+var enc12;
 var init_agent_embed = __esm({
   "agent-embed.mjs"() {
     init_agent_context();
     init_store();
-    enc11 = new TextEncoder();
+    enc12 = new TextEncoder();
   }
 });
 
@@ -6569,7 +6573,7 @@ var init_verify = __esm({
       function inspectionOfV5(bytes, facts, checks) {
         const status = (id) => checks.find((c) => c.id === id)?.status === "pass";
         const v6 = facts.holoVersion === 6;
-        const kappaOf = (payload) => v6 ? digestsOf2(payload) : { sha256: sha256Hex2(payload) };
+        const kappaOf2 = (payload) => v6 ? digestsOf2(payload) : { sha256: sha256Hex2(payload) };
         const labelFor = (payload) => v6 ? `blake3:${blake3Hex2(payload)}` : `sha256:${sha256Hex2(payload)}`;
         const objectOf = (role) => facts.sections.find((s) => s.role === role);
         const sections = facts.sections.map((s) => ({
@@ -6579,7 +6583,7 @@ var init_verify = __esm({
           role: s.role,
           offset: s.offset,
           length: s.length,
-          digest: kappaOf(s.payload),
+          digest: kappaOf2(s.payload),
           label: labelFor(s.payload)
         }));
         const { manifest, provenance, modelDocument } = facts.documents;
@@ -6597,7 +6601,7 @@ var init_verify = __esm({
           physical_version: facts.holoVersion,
           flags: 0,
           size: bytes.length,
-          digest: kappaOf(bytes),
+          digest: kappaOf2(bytes),
           footer: facts.footer.stored,
           sections,
           manifest: manifest ? { uri: manifest.schema, labels: { capability_set: labelOf3("capabilities"), guest: labelOf3("guest"), view: labelOf3("view") }, ...MANIFEST_SUFFIX_FIELDS2 } : null,
@@ -6615,7 +6619,7 @@ var init_verify = __esm({
               response: orNull(application.response_maximum),
               guest_allocation: orNull(application.guest_allocation_maximum)
             },
-            digest: kappaOf(model.payload)
+            digest: kappaOf2(model.payload)
           } : null,
           provenance: provenance ? {
             schema: orNull(provenance.schema),
@@ -9802,6 +9806,13 @@ init_agent_providers();
 init_agent_kernel();
 init_agent_context();
 init_agent_pieces();
+
+// agent-prefix.mjs
+init_agent_context();
+init_store();
+var enc5 = new TextEncoder();
+
+// agent-local.mjs
 init_store();
 init_trusted_types();
 var HF = "https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-GGUF/resolve/01c1b8072277dfbfd0d051ec95b7a43bb23d2f6a/";
@@ -9822,7 +9833,7 @@ var LOCAL_TAB_COMPAT = Object.freeze({
   files: { compat: { label: "blake3:6f46471d3c7ac07a35019751d7aa29877033632710836f8895dece6e39c728bf", sources: ["https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm", "https://unpkg.com/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm"] } }
 });
 var RELAXED = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 1, 253, 15, 65, 2, 253, 15, 253, 128, 2, 11]);
-var enc5 = new TextEncoder();
+var enc6 = new TextEncoder();
 var dec4 = new TextDecoder();
 var CANARY = Object.freeze({ prefix: 'def is_legal(board, square):\n    """A move is legal only to an empty square."""\n    return ', suffix: "\n", maxTokens: 24, answer: "board[square] == 0" });
 
@@ -10017,7 +10028,7 @@ function ipfsApi(text = "http://127.0.0.1:5001") {
 // agent-grants.mjs
 init_prism_github();
 var SETTINGS_SCHEMA = "holospace/agent-settings/1";
-var enc6 = new TextEncoder();
+var enc7 = new TextEncoder();
 var dec5 = new TextDecoder();
 var refuse5 = (code, message) => {
   throw Object.assign(new Error(message), { code });
@@ -10066,7 +10077,7 @@ var repositoryOf = (space) => {
 };
 var tagOf = (space) => space.slice("blake3:".length);
 async function writeSettings(store, space, settings) {
-  const { label } = await store.putBlob(enc6.encode(canonical(checkSettings(settings))));
+  const { label } = await store.putBlob(enc7.encode(canonical(checkSettings(settings))));
   await store.setTag(repositoryOf(space), tagOf(space), label);
   return label;
 }
@@ -10153,7 +10164,7 @@ init_agent_context();
 var PROTOCOL = "holospace/mcp-bridge/1";
 var WINDOW_MS = 6e4;
 var NONCE = /^[0-9a-f]{32}$/;
-var enc7 = new TextEncoder();
+var enc8 = new TextEncoder();
 var ALG = { name: "ECDSA", namedCurve: "P-256" };
 var SIGN = { name: "ECDSA", hash: "SHA-256" };
 var b64 = (bytes) => {
@@ -10172,7 +10183,7 @@ async function fingerprint(raw, crypto2 = globalThis.crypto) {
 }
 var importPublic = (raw, crypto2 = globalThis.crypto) => crypto2.subtle.importKey("raw", raw, ALG, true, ["verify"]);
 var nonce = (crypto2 = globalThis.crypto) => hex(crypto2.getRandomValues(new Uint8Array(16)));
-var signed = (kind, body) => enc7.encode(`${PROTOCOL}
+var signed = (kind, body) => enc8.encode(`${PROTOCOL}
 ${kind}
 ${canonical(body)}`);
 async function sign(privateKey, kind, body, crypto2 = globalThis.crypto) {
@@ -10217,7 +10228,7 @@ var dec7 = new TextDecoder();
 
 // agent-rules.mjs
 var dec8 = new TextDecoder();
-var enc10 = new TextEncoder();
+var enc11 = new TextEncoder();
 
 // agent-index.mjs
 init_agent_kernel();
@@ -10225,7 +10236,7 @@ init_agent_context();
 init_agent_branch();
 init_store();
 init_agent_embed();
-var enc12 = new TextEncoder();
+var enc13 = new TextEncoder();
 var dec9 = new TextDecoder();
 var FILE_MOST = 1 << 20;
 
@@ -10301,7 +10312,7 @@ var RECORD = new RegExp(String.raw`\(record SurfaceElement \{` + FIELDS2.map((f)
 init_src();
 init_agent_kernel();
 init_store();
-var enc13 = new TextEncoder();
+var enc14 = new TextEncoder();
 var dec10 = new TextDecoder();
 var PLUGIN_TOOL_SCHEMA = Object.freeze({
   type: "object",
@@ -10320,7 +10331,7 @@ var STRING2 = String.raw`"(?:[^"\\]|\\.)*"`;
 
 // agent-tools.mjs
 var COMPONENTS = Object.fromEntries(Object.entries(CATALOG).map(([slot, c]) => [slot, { ...c.variants ? { variants: c.variants } : {}, ...c.text ? { text: true } : {}, ...c.kids ? { children: true } : {}, ...c.action ? { action: true } : {} }]));
-var enc14 = new TextEncoder();
+var enc15 = new TextEncoder();
 var dec11 = new TextDecoder();
 var CLASS = Object.freeze(["read", "write", "network", "other"]);
 var SELECTION = {
