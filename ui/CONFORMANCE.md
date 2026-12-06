@@ -22,7 +22,7 @@ The three honesty levels (R2):
 | --- | --- | --- | --- |
 | `APP-01` | `build` | The app answers every request with the request itself | `App.answers_with_the_request` |
 | `UI-01` | `build` | Every role Q may start a helper in reads or writes the workspace, and none reaches the network | `HelperRoles.no_helper_reaches_the_network` |
-| `UI-02` | `build` | The words of Q's desk hold recovery text for each of the eleven refusals the roster, hold and budget words give | `AgentDesk.every_refusal_has_its_words` |
+| `UI-02` | `build` | The words of Q's desk hold recovery text for each of the twelve refusals the roster, hold, budget and source words give | `AgentDesk.every_refusal_has_its_words` |
 
 ## Cited authorities
 

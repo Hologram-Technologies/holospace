@@ -22,6 +22,8 @@ definition{name: sourcePrincipalPerson, parameters: [], result: Nat, body: 1}
 
 definition{name: sourcePrincipalToolchain, parameters: [], result: Nat, body: 2}
 
+definition{name: sourcePrincipalMachine, parameters: [], result: Nat, body: 3}
+
 definition{name: sourceModeModelfirst, parameters: [], result: Nat, body: 0}
 
 definition{name: sourceModeOpen, parameters: [], result: Nat, body: 1}
@@ -29,6 +31,8 @@ definition{name: sourceModeOpen, parameters: [], result: Nat, body: 1}
 definition{name: sourceAnswerWrite, parameters: [], result: Nat, body: 0}
 
 definition{name: sourceAnswerRefuse, parameters: [], result: Nat, body: 1}
+
+definition{name: sourceAnswerOutside, parameters: [], result: Nat, body: 2}
 
 structure{
   name: SourceRequest,
@@ -62,7 +66,7 @@ definition{
   name: sourceParsePrincipal,
   parameters: [value : Bytes],
   result: (Option Nat),
-  body: (if (prim equal value 0x6167656e74 : Bool) then (ctor Option.some [Nat] (sourcePrincipalAgent)) else (if (prim equal value 0x706572736f6e : Bool) then (ctor Option.some [Nat] (sourcePrincipalPerson)) else (if (prim equal value 0x746f6f6c636861696e : Bool) then (ctor Option.some [Nat] (sourcePrincipalToolchain)) else (ctor Option.none [Nat]))))
+  body: (if (prim equal value 0x6167656e74 : Bool) then (ctor Option.some [Nat] (sourcePrincipalAgent)) else (if (prim equal value 0x706572736f6e : Bool) then (ctor Option.some [Nat] (sourcePrincipalPerson)) else (if (prim equal value 0x746f6f6c636861696e : Bool) then (ctor Option.some [Nat] (sourcePrincipalToolchain)) else (if (prim equal value 0x6d616368696e65 : Bool) then (ctor Option.some [Nat] (sourcePrincipalMachine)) else (ctor Option.none [Nat])))))
 }
 
 definition{
@@ -128,39 +132,46 @@ definition{
   name: sourceRule1,
   parameters: [request : SourceRequest],
   result: Bool,
-  body: (((project request path) =? (sourcePathDerived)) && ((project request principal) =? (sourcePrincipalToolchain)))
+  body: ((project request principal) =? (sourcePrincipalMachine))
 }
 
 definition{
   name: sourceRule2,
   parameters: [request : SourceRequest],
   result: Bool,
-  body: ((project request path) =? (sourcePathDerived))
+  body: (((project request path) =? (sourcePathDerived)) && ((project request principal) =? (sourcePrincipalToolchain)))
 }
 
 definition{
   name: sourceRule3,
   parameters: [request : SourceRequest],
   result: Bool,
-  body: (((project request principal) =? (sourcePrincipalAgent)) && ((project request mode) =? (sourceModeOpen)))
+  body: ((project request path) =? (sourcePathDerived))
 }
 
 definition{
   name: sourceRule4,
   parameters: [request : SourceRequest],
   result: Bool,
-  body: (((project request principal) =? (sourcePrincipalAgent)) && ((project request path) =? (sourcePathRegister)))
+  body: (((project request principal) =? (sourcePrincipalAgent)) && ((project request mode) =? (sourceModeOpen)))
 }
 
 definition{
   name: sourceRule5,
   parameters: [request : SourceRequest],
   result: Bool,
-  body: (((project request principal) =? (sourcePrincipalAgent)) && ((project request path) =? (sourcePathPage)))
+  body: (((project request principal) =? (sourcePrincipalAgent)) && ((project request path) =? (sourcePathRegister)))
 }
 
 definition{
   name: sourceRule6,
+  parameters: [request : SourceRequest],
+  result: Bool,
+  body: (((project request principal) =? (sourcePrincipalAgent)) && ((project request path) =? (sourcePathPage)))
+}
+
+definition{
+  name: sourceRule7,
   parameters: [request : SourceRequest],
   result: Bool,
   body: (((project request principal) =? (sourcePrincipalAgent)) && ((project request path) =? (sourcePathOther)))
@@ -170,14 +181,14 @@ definition{
   name: sourceJudge,
   parameters: [request : SourceRequest],
   result: Nat,
-  body: (if (sourceRule1 request) then (sourceAnswerWrite) else (if (sourceRule2 request) then (sourceAnswerRefuse) else (if (sourceRule3 request) then (sourceAnswerRefuse) else (if (sourceRule4 request) then (sourceAnswerRefuse) else (if (sourceRule5 request) then (sourceAnswerRefuse) else (if (sourceRule6 request) then (sourceAnswerRefuse) else (sourceAnswerWrite)))))))
+  body: (if (sourceRule1 request) then (sourceAnswerOutside) else (if (sourceRule2 request) then (sourceAnswerWrite) else (if (sourceRule3 request) then (sourceAnswerRefuse) else (if (sourceRule4 request) then (sourceAnswerRefuse) else (if (sourceRule5 request) then (sourceAnswerRefuse) else (if (sourceRule6 request) then (sourceAnswerRefuse) else (if (sourceRule7 request) then (sourceAnswerRefuse) else (sourceAnswerWrite))))))))
 }
 
 definition{
   name: sourceEncodeAnswer,
   parameters: [code : Nat],
   result: Bytes,
-  body: (if (code =? (sourceAnswerWrite)) then 0x7772697465 else (if (code =? (sourceAnswerRefuse)) then 0x726566757365 else 0x696e76616c6964))
+  body: (if (code =? (sourceAnswerWrite)) then 0x7772697465 else (if (code =? (sourceAnswerRefuse)) then 0x726566757365 else (if (code =? (sourceAnswerOutside)) then 0x6f757473696465 else 0x696e76616c6964)))
 }
 
 definition{

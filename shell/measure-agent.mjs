@@ -38,8 +38,8 @@ out["agent kernel open at its first word (ms)"] = firstAsk.toFixed(0);
   for (const l of lines) await kernels.model.decide(l.join(" "));
   out[`a decision never asked before, mean over all ${lines.length} model requests (ms)`] = ((performance.now() - t) / lines.length).toFixed(3);
 }
-out["one agent-kernel decision, repeated (answers kept by the kernel module), p50 (ms)"] = (await time(200, () => ask(kernels, "tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect: "read", allowed: "write", offline: "no", tainted: "no", consent: "none" }))).toFixed(3);
-out["20 tool calls decided at once, p50 (ms)"] = (await time(50, () => askAll(kernels, Array.from({ length: 20 }, () => ["tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect: "write", allowed: "write", offline: "no", tainted: "no", consent: "none" }])))).toFixed(2);
+out["one agent-kernel decision, repeated (answers kept by the kernel module), p50 (ms)"] = (await time(200, () => ask(kernels, "tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect: "read", allowed: "write", offline: "no", tainted: "no", consent: "none", machine: "no" }))).toFixed(3);
+out["20 tool calls decided at once, p50 (ms)"] = (await time(50, () => askAll(kernels, Array.from({ length: 20 }, () => ["tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect: "write", allowed: "write", offline: "no", tainted: "no", consent: "none", machine: "no" }])))).toFixed(2);
 
 const live = createVfs();
 live.fs.mkdir("/workspace/src", { recursive: true });

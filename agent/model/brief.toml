@@ -73,3 +73,26 @@ defect = "A helper is started when every slot is busy"
 file = "app/src/HolospaceBudget.lex.tex"
 find = "((event =? (budgetEventStart)) && (running <? cap))"
 replace = "((event =? (budgetEventStart)) && (running <=? cap))"
+
+# The machine as Q's computer (docs/Q-BOT-PHASE2.md): the tool word's machine class.
+
+[[defect]]
+guarantee = "HK-27"
+defect = "A caller the person never gave the Linux machine uses it"
+file = "app/src/HolospaceTool.lex.tex"
+find = "(if (toolRule12 request) then (toolAnswerEffectBeyondGrant)"
+replace = "(if (toolRule12 request) then (toolAnswerOk)"
+
+[[defect]]
+guarantee = "HK-71"
+defect = "A file the Linux machine writes lands in a project's tree"
+file = "app/src/HolospaceSource.lex.tex"
+find = "(if (sourceRule1 request) then (sourceAnswerOutside)"
+replace = "(if (sourceRule1 request) then (sourceAnswerWrite)"
+
+[[defect]]
+guarantee = "HK-99"
+defect = "A pack the browser already holds is fetched again"
+file = "app/src/HolospacePack.lex.tex"
+find = "(if (packRule1 request) then (packAnswerHeld)"
+replace = "(if (packRule1 request) then (packAnswerRanges)"

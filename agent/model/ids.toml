@@ -64,8 +64,8 @@ theorems = ["HolospaceContextProofs.contextInv001Holds", "HolospaceContextProofs
 id = "HK-27"
 level = "build"
 suite = "holospace"
-statement = "A tool call runs only when granted, while the grant is live, signed, by the bound key and in scope, never beyond its grant's effect class (0 read, 1 workspace write, 2 network; class 3 never), never on the network while offline, and a tainted session reaches the network only with the person's yes"
-theorems = ["HolospaceToolProofs.toolInv001Holds", "HolospaceToolProofs.toolInv002Holds", "HolospaceToolProofs.toolInv003Holds", "HolospaceToolProofs.toolInv004Holds", "HolospaceToolProofs.toolInv005Holds", "HolospaceToolProofs.toolInv006Holds", "HolospaceToolProofs.toolInv007Holds", "HolospaceToolProofs.toolInv008Holds", "HolospaceToolProofs.toolInv009Holds", "HolospaceToolProofs.toolInv010Holds", "HolospaceToolProofs.toolInv011Holds", "HolospaceToolProofs.toolInv012Holds", "HolospaceToolProofs.toolInv013Holds"]
+statement = "A tool call runs only when granted, while the grant is live, signed, by the bound key and in scope, never beyond its grant's effect class (0 read, 1 workspace write, 2 network; class 3 never), never on the network while offline, and a tainted session reaches the network only with the person's yes; the person's Linux machine is used only by a caller they gave it, never over a read grant, and by a tainted session only with their yes"
+theorems = ["HolospaceToolProofs.toolInv001Holds", "HolospaceToolProofs.toolInv002Holds", "HolospaceToolProofs.toolInv003Holds", "HolospaceToolProofs.toolInv004Holds", "HolospaceToolProofs.toolInv005Holds", "HolospaceToolProofs.toolInv006Holds", "HolospaceToolProofs.toolInv007Holds", "HolospaceToolProofs.toolInv008Holds", "HolospaceToolProofs.toolInv009Holds", "HolospaceToolProofs.toolInv010Holds", "HolospaceToolProofs.toolInv011Holds", "HolospaceToolProofs.toolInv012Holds", "HolospaceToolProofs.toolInv013Holds", "HolospaceToolProofs.toolInv014Holds", "HolospaceToolProofs.toolInv015Holds", "HolospaceToolProofs.toolInv016Holds", "HolospaceToolProofs.toolInv017Holds", "HolospaceToolProofs.toolInv018Holds"]
 
 [[id]]
 id = "HK-28"
@@ -225,8 +225,17 @@ theorems = ["HolospaceCurateProofs.curateInv001Holds", "HolospaceCurateProofs.cu
 id = "HK-71"
 level = "build"
 suite = "holospace"
-statement = "An agent writes a project's LexLean modules and nothing else, and only where the model is the source: never a register or manifest, the app's page, a file of a project whose files are code, or anything else; what is derived from the model is written only by the pinned toolchain, never by hand or by an agent"
-theorems = ["HolospaceSourceProofs.sourceInv001Holds", "HolospaceSourceProofs.sourceInv002Holds", "HolospaceSourceProofs.sourceInv003Holds", "HolospaceSourceProofs.sourceInv004Holds", "HolospaceSourceProofs.sourceInv005Holds", "HolospaceSourceProofs.sourceInv006Holds", "HolospaceSourceProofs.sourceInv007Holds", "HolospaceSourceProofs.sourceInv008Holds"]
+statement = "An agent writes a project's LexLean modules and nothing else, and only where the model is the source: never a register or manifest, the app's page, a file of a project whose files are code, or anything else; what is derived from the model is written only by the pinned toolchain, never by hand or by an agent; and a write from the person's Linux machine never lands in a project's tree"
+theorems = ["HolospaceSourceProofs.sourceInv001Holds", "HolospaceSourceProofs.sourceInv002Holds", "HolospaceSourceProofs.sourceInv003Holds", "HolospaceSourceProofs.sourceInv004Holds", "HolospaceSourceProofs.sourceInv005Holds", "HolospaceSourceProofs.sourceInv006Holds", "HolospaceSourceProofs.sourceInv007Holds", "HolospaceSourceProofs.sourceInv008Holds", "HolospaceSourceProofs.sourceInv009Holds", "HolospaceSourceProofs.sourceInv010Holds"]
+
+[[id]]
+id = "HK-711"
+level = "build"
+suite = "holospace"
+statement = "A write from the person's Linux machine into a project's tree is refused: Linux files stay in Q's computer, and a project changes only through the agent's branch or the person's own hand"
+theorems = ["HolospaceSourceProofs.sourceInv001Holds", "HolospaceSourceProofs.sourceInv002Holds", "HolospaceSourceProofs.sourceInv003Holds", "HolospaceSourceProofs.sourceInv004Holds", "HolospaceSourceProofs.sourceInv005Holds", "HolospaceSourceProofs.sourceInv006Holds", "HolospaceSourceProofs.sourceInv007Holds", "HolospaceSourceProofs.sourceInv008Holds", "HolospaceSourceProofs.sourceInv009Holds", "HolospaceSourceProofs.sourceInv010Holds"]
+failure = "outside"
+negative = "HK-71"
 
 [[id]]
 id = "HK-92"
@@ -382,6 +391,13 @@ level = "build"
 suite = "holospace"
 statement = "A key is paired with a runtime only when it proved whose it is and was not removed: the runtime's own id at once, a delegate inside its delegation at once, another id's agent only on the person's fresh yes, and a stranger never"
 theorems = ["HolospaceArriveProofs.arriveInv001Holds", "HolospaceArriveProofs.arriveInv002Holds", "HolospaceArriveProofs.arriveInv003Holds", "HolospaceArriveProofs.arriveInv004Holds", "HolospaceArriveProofs.arriveInv005Holds", "HolospaceArriveProofs.arriveInv006Holds", "HolospaceArriveProofs.arriveInv007Holds", "HolospaceArriveProofs.arriveInv008Holds", "HolospaceArriveProofs.arriveInv009Holds", "HolospaceArriveProofs.arriveInv010Holds", "HolospaceArriveProofs.arriveInv011Holds", "HolospaceArriveProofs.arriveInv012Holds"]
+
+[[id]]
+id = "HK-99"
+level = "build"
+suite = "holospace"
+statement = "A pack of the machine's pieces is never fetched for what the browser already holds: only the runs it lacks are asked for, and the whole pack only when more than half of it is lacking or nothing keeps pieces by label"
+theorems = ["HolospacePackProofs.packInv001Holds", "HolospacePackProofs.packInv002Holds", "HolospacePackProofs.packInv003Holds", "HolospacePackProofs.packInv004Holds", "HolospacePackProofs.packInv005Holds"]
 
 [[id]]
 id = "CP-C1"

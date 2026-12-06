@@ -9,7 +9,7 @@ definition{
   name: sourceBreaksInv001,
   parameters: [request : HolospaceSource::SourceRequest],
   result: Bool,
-  body: (((((((project request path) <? 5) && ((project request principal) <? 3)) && ((project request mode) <? 2)) && ((project request path) =? (HolospaceSource::sourcePathDerived))) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
+  body: (((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request path) =? (HolospaceSource::sourcePathDerived))) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
 }
 
 theorem{
@@ -18,6 +18,7 @@ theorem{
   statement: ((sourceBreaksInv001 request) = false),
   proof: linear_arithmetic{
     definitions: [
+      HolospaceSource::sourceAnswerOutside,
       HolospaceSource::sourceAnswerRefuse,
       HolospaceSource::sourceAnswerWrite,
       HolospaceSource::sourceJudge,
@@ -29,6 +30,7 @@ theorem{
       HolospaceSource::sourcePathPage,
       HolospaceSource::sourcePathRegister,
       HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
       HolospaceSource::sourcePrincipalPerson,
       HolospaceSource::sourcePrincipalToolchain,
       HolospaceSource::sourceRule1,
@@ -37,6 +39,7 @@ theorem{
       HolospaceSource::sourceRule4,
       HolospaceSource::sourceRule5,
       HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
       sourceBreaksInv001
     ]
   },
@@ -47,7 +50,7 @@ definition{
   name: sourceBreaksInv002,
   parameters: [request : HolospaceSource::SourceRequest],
   result: Bool,
-  body: (((((((project request path) <? 5) && ((project request principal) <? 3)) && ((project request mode) <? 2)) && ((project request path) =? (HolospaceSource::sourcePathDerived))) && ((project request principal) =? (HolospaceSource::sourcePrincipalPerson))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
+  body: (((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request path) =? (HolospaceSource::sourcePathDerived))) && ((project request principal) =? (HolospaceSource::sourcePrincipalPerson))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
 }
 
 theorem{
@@ -56,6 +59,7 @@ theorem{
   statement: ((sourceBreaksInv002 request) = false),
   proof: linear_arithmetic{
     definitions: [
+      HolospaceSource::sourceAnswerOutside,
       HolospaceSource::sourceAnswerRefuse,
       HolospaceSource::sourceAnswerWrite,
       HolospaceSource::sourceJudge,
@@ -67,6 +71,7 @@ theorem{
       HolospaceSource::sourcePathPage,
       HolospaceSource::sourcePathRegister,
       HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
       HolospaceSource::sourcePrincipalPerson,
       HolospaceSource::sourcePrincipalToolchain,
       HolospaceSource::sourceRule1,
@@ -75,6 +80,7 @@ theorem{
       HolospaceSource::sourceRule4,
       HolospaceSource::sourceRule5,
       HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
       sourceBreaksInv002
     ]
   },
@@ -85,7 +91,7 @@ definition{
   name: sourceBreaksInv003,
   parameters: [request : HolospaceSource::SourceRequest],
   result: Bool,
-  body: (((((((project request path) <? 5) && ((project request principal) <? 3)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request mode) =? (HolospaceSource::sourceModeOpen))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
+  body: (((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request mode) =? (HolospaceSource::sourceModeOpen))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
 }
 
 theorem{
@@ -94,6 +100,7 @@ theorem{
   statement: ((sourceBreaksInv003 request) = false),
   proof: linear_arithmetic{
     definitions: [
+      HolospaceSource::sourceAnswerOutside,
       HolospaceSource::sourceAnswerRefuse,
       HolospaceSource::sourceAnswerWrite,
       HolospaceSource::sourceJudge,
@@ -105,6 +112,7 @@ theorem{
       HolospaceSource::sourcePathPage,
       HolospaceSource::sourcePathRegister,
       HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
       HolospaceSource::sourcePrincipalPerson,
       HolospaceSource::sourcePrincipalToolchain,
       HolospaceSource::sourceRule1,
@@ -113,6 +121,7 @@ theorem{
       HolospaceSource::sourceRule4,
       HolospaceSource::sourceRule5,
       HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
       sourceBreaksInv003
     ]
   },
@@ -123,7 +132,7 @@ definition{
   name: sourceBreaksInv004,
   parameters: [request : HolospaceSource::SourceRequest],
   result: Bool,
-  body: (((((((project request path) <? 5) && ((project request principal) <? 3)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request path) =? (HolospaceSource::sourcePathRegister))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
+  body: (((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request path) =? (HolospaceSource::sourcePathRegister))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
 }
 
 theorem{
@@ -132,6 +141,7 @@ theorem{
   statement: ((sourceBreaksInv004 request) = false),
   proof: linear_arithmetic{
     definitions: [
+      HolospaceSource::sourceAnswerOutside,
       HolospaceSource::sourceAnswerRefuse,
       HolospaceSource::sourceAnswerWrite,
       HolospaceSource::sourceJudge,
@@ -143,6 +153,7 @@ theorem{
       HolospaceSource::sourcePathPage,
       HolospaceSource::sourcePathRegister,
       HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
       HolospaceSource::sourcePrincipalPerson,
       HolospaceSource::sourcePrincipalToolchain,
       HolospaceSource::sourceRule1,
@@ -151,6 +162,7 @@ theorem{
       HolospaceSource::sourceRule4,
       HolospaceSource::sourceRule5,
       HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
       sourceBreaksInv004
     ]
   },
@@ -161,7 +173,7 @@ definition{
   name: sourceBreaksInv005,
   parameters: [request : HolospaceSource::SourceRequest],
   result: Bool,
-  body: (((((((project request path) <? 5) && ((project request principal) <? 3)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request path) =? (HolospaceSource::sourcePathPage))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
+  body: (((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request path) =? (HolospaceSource::sourcePathPage))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
 }
 
 theorem{
@@ -170,6 +182,7 @@ theorem{
   statement: ((sourceBreaksInv005 request) = false),
   proof: linear_arithmetic{
     definitions: [
+      HolospaceSource::sourceAnswerOutside,
       HolospaceSource::sourceAnswerRefuse,
       HolospaceSource::sourceAnswerWrite,
       HolospaceSource::sourceJudge,
@@ -181,6 +194,7 @@ theorem{
       HolospaceSource::sourcePathPage,
       HolospaceSource::sourcePathRegister,
       HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
       HolospaceSource::sourcePrincipalPerson,
       HolospaceSource::sourcePrincipalToolchain,
       HolospaceSource::sourceRule1,
@@ -189,6 +203,7 @@ theorem{
       HolospaceSource::sourceRule4,
       HolospaceSource::sourceRule5,
       HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
       sourceBreaksInv005
     ]
   },
@@ -199,7 +214,7 @@ definition{
   name: sourceBreaksInv006,
   parameters: [request : HolospaceSource::SourceRequest],
   result: Bool,
-  body: (((((((project request path) <? 5) && ((project request principal) <? 3)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request path) =? (HolospaceSource::sourcePathOther))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
+  body: (((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request path) =? (HolospaceSource::sourcePathOther))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
 }
 
 theorem{
@@ -208,6 +223,7 @@ theorem{
   statement: ((sourceBreaksInv006 request) = false),
   proof: linear_arithmetic{
     definitions: [
+      HolospaceSource::sourceAnswerOutside,
       HolospaceSource::sourceAnswerRefuse,
       HolospaceSource::sourceAnswerWrite,
       HolospaceSource::sourceJudge,
@@ -219,6 +235,7 @@ theorem{
       HolospaceSource::sourcePathPage,
       HolospaceSource::sourcePathRegister,
       HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
       HolospaceSource::sourcePrincipalPerson,
       HolospaceSource::sourcePrincipalToolchain,
       HolospaceSource::sourceRule1,
@@ -227,6 +244,7 @@ theorem{
       HolospaceSource::sourceRule4,
       HolospaceSource::sourceRule5,
       HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
       sourceBreaksInv006
     ]
   },
@@ -237,7 +255,7 @@ definition{
   name: sourceBreaksInv007,
   parameters: [request : HolospaceSource::SourceRequest],
   result: Bool,
-  body: ((((((((project request path) <? 5) && ((project request principal) <? 3)) && ((project request mode) <? 2)) && ((project request path) =? (HolospaceSource::sourcePathLexlean))) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request mode) =? (HolospaceSource::sourceModeModelfirst))) && (not ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite))))
+  body: ((((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request path) =? (HolospaceSource::sourcePathLexlean))) && ((project request principal) =? (HolospaceSource::sourcePrincipalAgent))) && ((project request mode) =? (HolospaceSource::sourceModeModelfirst))) && (not ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite))))
 }
 
 theorem{
@@ -246,6 +264,7 @@ theorem{
   statement: ((sourceBreaksInv007 request) = false),
   proof: linear_arithmetic{
     definitions: [
+      HolospaceSource::sourceAnswerOutside,
       HolospaceSource::sourceAnswerRefuse,
       HolospaceSource::sourceAnswerWrite,
       HolospaceSource::sourceJudge,
@@ -257,6 +276,7 @@ theorem{
       HolospaceSource::sourcePathPage,
       HolospaceSource::sourcePathRegister,
       HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
       HolospaceSource::sourcePrincipalPerson,
       HolospaceSource::sourcePrincipalToolchain,
       HolospaceSource::sourceRule1,
@@ -265,6 +285,7 @@ theorem{
       HolospaceSource::sourceRule4,
       HolospaceSource::sourceRule5,
       HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
       sourceBreaksInv007
     ]
   },
@@ -275,7 +296,7 @@ definition{
   name: sourceBreaksInv008,
   parameters: [request : HolospaceSource::SourceRequest],
   result: Bool,
-  body: (((((((project request path) <? 5) && ((project request principal) <? 3)) && ((project request mode) <? 2)) && ((project request path) =? (HolospaceSource::sourcePathDerived))) && ((project request principal) =? (HolospaceSource::sourcePrincipalToolchain))) && (not ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite))))
+  body: (((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request path) =? (HolospaceSource::sourcePathDerived))) && ((project request principal) =? (HolospaceSource::sourcePrincipalToolchain))) && (not ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite))))
 }
 
 theorem{
@@ -284,6 +305,7 @@ theorem{
   statement: ((sourceBreaksInv008 request) = false),
   proof: linear_arithmetic{
     definitions: [
+      HolospaceSource::sourceAnswerOutside,
       HolospaceSource::sourceAnswerRefuse,
       HolospaceSource::sourceAnswerWrite,
       HolospaceSource::sourceJudge,
@@ -295,6 +317,7 @@ theorem{
       HolospaceSource::sourcePathPage,
       HolospaceSource::sourcePathRegister,
       HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
       HolospaceSource::sourcePrincipalPerson,
       HolospaceSource::sourcePrincipalToolchain,
       HolospaceSource::sourceRule1,
@@ -303,7 +326,90 @@ theorem{
       HolospaceSource::sourceRule4,
       HolospaceSource::sourceRule5,
       HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
       sourceBreaksInv008
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: sourceBreaksInv009,
+  parameters: [request : HolospaceSource::SourceRequest],
+  result: Bool,
+  body: ((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalMachine))) && ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerWrite)))
+}
+
+theorem{
+  name: sourceInv009Holds,
+  parameters: [request : HolospaceSource::SourceRequest],
+  statement: ((sourceBreaksInv009 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceSource::sourceAnswerOutside,
+      HolospaceSource::sourceAnswerRefuse,
+      HolospaceSource::sourceAnswerWrite,
+      HolospaceSource::sourceJudge,
+      HolospaceSource::sourceModeModelfirst,
+      HolospaceSource::sourceModeOpen,
+      HolospaceSource::sourcePathDerived,
+      HolospaceSource::sourcePathLexlean,
+      HolospaceSource::sourcePathOther,
+      HolospaceSource::sourcePathPage,
+      HolospaceSource::sourcePathRegister,
+      HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
+      HolospaceSource::sourcePrincipalPerson,
+      HolospaceSource::sourcePrincipalToolchain,
+      HolospaceSource::sourceRule1,
+      HolospaceSource::sourceRule2,
+      HolospaceSource::sourceRule3,
+      HolospaceSource::sourceRule4,
+      HolospaceSource::sourceRule5,
+      HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
+      sourceBreaksInv009
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: sourceBreaksInv010,
+  parameters: [request : HolospaceSource::SourceRequest],
+  result: Bool,
+  body: ((((((project request path) <? 5) && ((project request principal) <? 4)) && ((project request mode) <? 2)) && ((project request principal) =? (HolospaceSource::sourcePrincipalMachine))) && (not ((HolospaceSource::sourceJudge request) =? (HolospaceSource::sourceAnswerOutside))))
+}
+
+theorem{
+  name: sourceInv010Holds,
+  parameters: [request : HolospaceSource::SourceRequest],
+  statement: ((sourceBreaksInv010 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospaceSource::sourceAnswerOutside,
+      HolospaceSource::sourceAnswerRefuse,
+      HolospaceSource::sourceAnswerWrite,
+      HolospaceSource::sourceJudge,
+      HolospaceSource::sourceModeModelfirst,
+      HolospaceSource::sourceModeOpen,
+      HolospaceSource::sourcePathDerived,
+      HolospaceSource::sourcePathLexlean,
+      HolospaceSource::sourcePathOther,
+      HolospaceSource::sourcePathPage,
+      HolospaceSource::sourcePathRegister,
+      HolospaceSource::sourcePrincipalAgent,
+      HolospaceSource::sourcePrincipalMachine,
+      HolospaceSource::sourcePrincipalPerson,
+      HolospaceSource::sourcePrincipalToolchain,
+      HolospaceSource::sourceRule1,
+      HolospaceSource::sourceRule2,
+      HolospaceSource::sourceRule3,
+      HolospaceSource::sourceRule4,
+      HolospaceSource::sourceRule5,
+      HolospaceSource::sourceRule6,
+      HolospaceSource::sourceRule7,
+      sourceBreaksInv010
     ]
   },
   axioms: [Quot.sound, propext]

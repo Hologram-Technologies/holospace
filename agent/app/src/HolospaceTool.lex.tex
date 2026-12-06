@@ -34,6 +34,8 @@ definition{name: toolEffectNetwork, parameters: [], result: Nat, body: 2}
 
 definition{name: toolEffectOther, parameters: [], result: Nat, body: 3}
 
+definition{name: toolEffectMachine, parameters: [], result: Nat, body: 4}
+
 definition{name: toolAllowedRead, parameters: [], result: Nat, body: 0}
 
 definition{name: toolAllowedWrite, parameters: [], result: Nat, body: 1}
@@ -51,6 +53,10 @@ definition{name: toolTaintedYes, parameters: [], result: Nat, body: 1}
 definition{name: toolConsentNone, parameters: [], result: Nat, body: 0}
 
 definition{name: toolConsentFresh, parameters: [], result: Nat, body: 1}
+
+definition{name: toolMachineNo, parameters: [], result: Nat, body: 0}
+
+definition{name: toolMachineYes, parameters: [], result: Nat, body: 1}
 
 definition{name: toolAnswerOk, parameters: [], result: Nat, body: 0}
 
@@ -84,7 +90,8 @@ structure{
     {name: allowed, type: Nat},
     {name: offline, type: Nat},
     {name: tainted, type: Nat},
-    {name: consent, type: Nat}
+    {name: consent, type: Nat},
+    {name: machine, type: Nat}
   ]
 }
 
@@ -137,7 +144,7 @@ definition{
   name: toolParseEffect,
   parameters: [value : Bytes],
   result: (Option Nat),
-  body: (if (prim equal value 0x72656164 : Bool) then (ctor Option.some [Nat] (toolEffectRead)) else (if (prim equal value 0x7772697465 : Bool) then (ctor Option.some [Nat] (toolEffectWrite)) else (if (prim equal value 0x6e6574776f726b : Bool) then (ctor Option.some [Nat] (toolEffectNetwork)) else (if (prim equal value 0x6f74686572 : Bool) then (ctor Option.some [Nat] (toolEffectOther)) else (ctor Option.none [Nat])))))
+  body: (if (prim equal value 0x72656164 : Bool) then (ctor Option.some [Nat] (toolEffectRead)) else (if (prim equal value 0x7772697465 : Bool) then (ctor Option.some [Nat] (toolEffectWrite)) else (if (prim equal value 0x6e6574776f726b : Bool) then (ctor Option.some [Nat] (toolEffectNetwork)) else (if (prim equal value 0x6f74686572 : Bool) then (ctor Option.some [Nat] (toolEffectOther)) else (if (prim equal value 0x6d616368696e65 : Bool) then (ctor Option.some [Nat] (toolEffectMachine)) else (ctor Option.none [Nat]))))))
 }
 
 definition{
@@ -169,6 +176,13 @@ definition{
 }
 
 definition{
+  name: toolParseMachine,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6e6f : Bool) then (ctor Option.some [Nat] (toolMachineNo)) else (if (prim equal value 0x796573 : Bool) then (ctor Option.some [Nat] (toolMachineYes)) else (ctor Option.none [Nat])))
+}
+
+definition{
   name: toolSliceOf,
   parameters: [s : Bytes, start : Nat, count : Nat],
   result: Bytes,
@@ -191,12 +205,22 @@ definition{
 }
 
 definition{
+  name: toolDecodeField11,
+  parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat, v5 : Nat, v6 : Nat, v7 : Nat, v8 : Nat, v9 : Nat, v10 : Nat],
+  result: (Option ToolRequest),
+  body: (let e : Nat := (toolFieldEnd s start (Foundation.Bytes::byteLength s)); (match (toolParseMachine (toolSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [ToolRequest])
+    | Option.some v11 => (if (e =? (Foundation.Bytes::byteLength s)) then (ctor Option.some [ToolRequest] (record ToolRequest {granted := v1, live := v2, signed := v3, bound := v4, scoped := v5, effect := v6, allowed := v7, offline := v8, tainted := v9, consent := v10, machine := v11})) else (ctor Option.none [ToolRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: toolDecodeField10,
   parameters: [s : Bytes, start : Nat, v1 : Nat, v2 : Nat, v3 : Nat, v4 : Nat, v5 : Nat, v6 : Nat, v7 : Nat, v8 : Nat, v9 : Nat],
   result: (Option ToolRequest),
   body: (let e : Nat := (toolFieldEnd s start (Foundation.Bytes::byteLength s)); (match (toolParseConsent (toolSliceOf s start (prim subtract e start : Nat)))
     | Option.none => (ctor Option.none [ToolRequest])
-    | Option.some v10 => (if (e =? (Foundation.Bytes::byteLength s)) then (ctor Option.some [ToolRequest] (record ToolRequest {granted := v1, live := v2, signed := v3, bound := v4, scoped := v5, effect := v6, allowed := v7, offline := v8, tainted := v9, consent := v10})) else (ctor Option.none [ToolRequest])))),
+    | Option.some v10 => (if (e <? (Foundation.Bytes::byteLength s)) then (toolDecodeField11 s (e + 1) v1 v2 v3 v4 v5 v6 v7 v8 v9 v10) else (ctor Option.none [ToolRequest])))),
   axioms: [Quot.sound, propext]
 }
 
@@ -368,10 +392,31 @@ definition{
 }
 
 definition{
+  name: toolRule12,
+  parameters: [request : ToolRequest],
+  result: Bool,
+  body: (((project request effect) =? (toolEffectMachine)) && ((project request machine) =? (toolMachineNo)))
+}
+
+definition{
+  name: toolRule13,
+  parameters: [request : ToolRequest],
+  result: Bool,
+  body: (((project request effect) =? (toolEffectMachine)) && ((project request allowed) =? (toolAllowedRead)))
+}
+
+definition{
+  name: toolRule14,
+  parameters: [request : ToolRequest],
+  result: Bool,
+  body: ((((project request effect) =? (toolEffectMachine)) && ((project request tainted) =? (toolTaintedYes))) && ((project request consent) =? (toolConsentNone)))
+}
+
+definition{
   name: toolJudge,
   parameters: [request : ToolRequest],
   result: Nat,
-  body: (if (toolRule1 request) then (toolAnswerToolNotGranted) else (if (toolRule2 request) then (toolAnswerGrantRevoked) else (if (toolRule3 request) then (toolAnswerCallUnsigned) else (if (toolRule4 request) then (toolAnswerCallKeyNotBound) else (if (toolRule5 request) then (toolAnswerToolOutOfScope) else (if (toolRule6 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule7 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule8 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule9 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule10 request) then (toolAnswerNetworkRefusedOffline) else (if (toolRule11 request) then (toolAnswerAsk) else (toolAnswerOk))))))))))))
+  body: (if (toolRule1 request) then (toolAnswerToolNotGranted) else (if (toolRule2 request) then (toolAnswerGrantRevoked) else (if (toolRule3 request) then (toolAnswerCallUnsigned) else (if (toolRule4 request) then (toolAnswerCallKeyNotBound) else (if (toolRule5 request) then (toolAnswerToolOutOfScope) else (if (toolRule6 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule7 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule8 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule9 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule10 request) then (toolAnswerNetworkRefusedOffline) else (if (toolRule11 request) then (toolAnswerAsk) else (if (toolRule12 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule13 request) then (toolAnswerEffectBeyondGrant) else (if (toolRule14 request) then (toolAnswerAsk) else (toolAnswerOk)))))))))))))))
 }
 
 definition{

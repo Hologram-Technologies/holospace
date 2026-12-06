@@ -522,7 +522,8 @@ export function agentSession({ kernels, vault, store, live, branch, tools, memo,
         return { answer: text, turns: turn + 1, calls, gates, ...(until ? { built: built(), pushed } : {}), ...(grounding ? { grounding } : {}), ...(compacted.length ? { compacted } : {}) };
       }
       // A helper's session holds only its role's tools (settings.scope): the tool word refuses any other by name.
-      const caller = { granted: true, live: true, signed: true, bound: true, scope: settings.scope ?? "all", allowed: classOf, consent: new Set() };
+      // The person's Linux machine, only when the person gave it (agent-grants.mjs `machine`; the tool word decides).
+      const caller = { granted: true, live: true, signed: true, bound: true, scope: settings.scope ?? "all", allowed: classOf, consent: new Set(), machine: typeof settings.machineNow === "function" ? await settings.machineNow() : settings.machine === true };
       // A turn runs at most maxCalls calls; the rest are refused as capped, and the model is told so.
       const within = wanted.slice(0, maxCalls);
       let results = await tools.call(within, caller);
@@ -539,7 +540,9 @@ export function agentSession({ kernels, vault, store, live, branch, tools, memo,
       onCalls?.(results);
       await t.append({ pack: p.label, prompt: out.prompt, reply: out.reply, tools: results.map((r) => ({ id: r.id, name: r.name, answer: r.answer, label: r.label ?? null })), note: "run" });
       messages.push({ role: "assistant", content: [...(text ? [{ type: "text", text }] : []), ...wanted.map((w) => ({ type: "tool_use", id: w.id, name: w.name, input: w.input }))] });
-      messages.push({ role: "user", content: results.filter((r) => !r.within).map((r) => ({ type: "tool_result", tool_use_id: r.id, content: r.answer === "ok" ? JSON.stringify(r.result) : r.answer === "capped" ? `not run: at most ${maxCalls} tool calls a turn; ask again for fewer` : `refused by the holospace's kernel: ${r.answer}`, is_error: r.answer !== "ok" })) });
+      // A look at a machine's display is an image: given to the model as one, after the results, not as base64 text.
+      const seen = results.filter((r) => !r.within && r.answer === "ok" && r.result?.image?.data);
+      messages.push({ role: "user", content: [...results.filter((r) => !r.within).map((r) => ({ type: "tool_result", tool_use_id: r.id, content: r.answer === "ok" ? JSON.stringify(r.result?.image ? { ...r.result, image: "the screen, as the image after these results" } : r.result) : r.answer === "capped" ? `not run: at most ${maxCalls} tool calls a turn; ask again for fewer` : `refused by the holospace's kernel: ${r.answer}`, is_error: r.answer !== "ok" })), ...seen.map((r) => ({ type: "image", media: r.result.image.media, data: r.result.image.data }))] });
     }
     keep(chatId, messages);
     await keptStopped(chatId, goal, messages, "maxTurns");

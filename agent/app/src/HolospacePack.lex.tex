@@ -1,0 +1,146 @@
+\begin{lexlean}{HolospacePack}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.Bytes}
+\importmodule{Foundation.View.Text.V1.Model}
+\title{Text application model}
+\begin{semanticmodule}
+definition{name: packLackingNone, parameters: [], result: Nat, body: 0}
+
+definition{name: packLackingSome, parameters: [], result: Nat, body: 1}
+
+definition{name: packLackingMost, parameters: [], result: Nat, body: 2}
+
+definition{name: packStoreKept, parameters: [], result: Nat, body: 0}
+
+definition{name: packStoreNone, parameters: [], result: Nat, body: 1}
+
+definition{name: packAnswerHeld, parameters: [], result: Nat, body: 0}
+
+definition{name: packAnswerRanges, parameters: [], result: Nat, body: 1}
+
+definition{name: packAnswerWhole, parameters: [], result: Nat, body: 2}
+
+structure{
+  name: PackRequest,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: lacking, type: Nat},
+    {name: store, type: Nat}
+  ]
+}
+
+definition{
+  name: packByteAt,
+  parameters: [s : Bytes, i : Nat],
+  result: (Option Nat),
+  body: (match (prim index s i : (Option UInt8))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some b => (ctor Option.some [Nat] (prim to_nat b : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: packParseLacking,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6e6f6e65 : Bool) then (ctor Option.some [Nat] (packLackingNone)) else (if (prim equal value 0x736f6d65 : Bool) then (ctor Option.some [Nat] (packLackingSome)) else (if (prim equal value 0x6d6f7374 : Bool) then (ctor Option.some [Nat] (packLackingMost)) else (ctor Option.none [Nat]))))
+}
+
+definition{
+  name: packParseStore,
+  parameters: [value : Bytes],
+  result: (Option Nat),
+  body: (if (prim equal value 0x6b657074 : Bool) then (ctor Option.some [Nat] (packStoreKept)) else (if (prim equal value 0x6e6f6e65 : Bool) then (ctor Option.some [Nat] (packStoreNone)) else (ctor Option.none [Nat])))
+}
+
+definition{
+  name: packSliceOf,
+  parameters: [s : Bytes, start : Nat, count : Nat],
+  result: Bytes,
+  body: (match (prim slice s start count : (Option Bytes))
+    | Option.none => 0x
+    | Option.some part => part)
+}
+
+definition{
+  name: packFieldEnd,
+  parameters: [s : Bytes, i : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => i
+    | Nat.succ rest => (match (packByteAt s i)
+      | Option.none => i
+      | Option.some d => (if (d =? 32) then i else (packFieldEnd s (i + 1) rest)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: packDecodeField2,
+  parameters: [s : Bytes, start : Nat, v1 : Nat],
+  result: (Option PackRequest),
+  body: (let e : Nat := (packFieldEnd s start (Foundation.Bytes::byteLength s)); (match (packParseStore (packSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [PackRequest])
+    | Option.some v2 => (if (e =? (Foundation.Bytes::byteLength s)) then (ctor Option.some [PackRequest] (record PackRequest {lacking := v1, store := v2})) else (ctor Option.none [PackRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: packDecodeField1,
+  parameters: [s : Bytes, start : Nat],
+  result: (Option PackRequest),
+  body: (let e : Nat := (packFieldEnd s start (Foundation.Bytes::byteLength s)); (match (packParseLacking (packSliceOf s start (prim subtract e start : Nat)))
+    | Option.none => (ctor Option.none [PackRequest])
+    | Option.some v1 => (if (e <? (Foundation.Bytes::byteLength s)) then (packDecodeField2 s (e + 1) v1) else (ctor Option.none [PackRequest])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: packRule1,
+  parameters: [request : PackRequest],
+  result: Bool,
+  body: ((project request lacking) =? (packLackingNone))
+}
+
+definition{
+  name: packRule2,
+  parameters: [request : PackRequest],
+  result: Bool,
+  body: ((project request store) =? (packStoreNone))
+}
+
+definition{
+  name: packRule3,
+  parameters: [request : PackRequest],
+  result: Bool,
+  body: ((project request lacking) =? (packLackingMost))
+}
+
+definition{
+  name: packJudge,
+  parameters: [request : PackRequest],
+  result: Nat,
+  body: (if (packRule1 request) then (packAnswerHeld) else (if (packRule2 request) then (packAnswerWhole) else (if (packRule3 request) then (packAnswerWhole) else (packAnswerRanges))))
+}
+
+definition{
+  name: packEncodeAnswer,
+  parameters: [code : Nat],
+  result: Bytes,
+  body: (if (code =? (packAnswerHeld)) then 0x68656c64 else (if (code =? (packAnswerRanges)) then 0x72616e676573 else (if (code =? (packAnswerWhole)) then 0x77686f6c65 else 0x696e76616c6964)))
+}
+
+definition{
+  name: packDispatch,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (112 <? (Foundation.Bytes::byteLength value)) then 0x696e76616c6964 else (match (packDecodeField1 value 0)
+    | Option.none => 0x696e76616c6964
+    | Option.some request => (packEncodeAnswer (packJudge request)))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

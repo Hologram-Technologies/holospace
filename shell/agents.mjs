@@ -21,7 +21,7 @@ import { secrets as secretsOf } from "./agent-secrets.mjs";
 import { scriptURL } from "./trusted-types.mjs";
 import { walk } from "./workspace.mjs";
 import { followLink, linkAdders, parseLink, projectCommands } from "./agent-link.mjs";
-import { aside } from "./agents-aside.mjs";
+import { aside, details } from "./agents-aside.mjs";
 import { drawSideChrome, sideProjects } from "./agents-side.mjs";
 import { withWebTools } from "./agent-web-tools.mjs";
 import { finder } from "./agents-find.mjs";
@@ -38,6 +38,10 @@ import { ask as askWord } from "./agent-kernel.mjs";
 import { agentsSide } from "./agents-roster.mjs";
 import { classWithin, pathOf, readAgent } from "./agent-roster.mjs";
 import { openHold, withHold } from "./agent-hold.mjs";
+import { folderOf, machinePlaces, machineTools, openComputer } from "./agent-machine.mjs";
+import { browserFetch } from "./machine-net.mjs";
+import { storedAuthority } from "./machine-ca.mjs";
+import { attachDisplay } from "./machine-display.mjs";
 import { withDriveTools } from "./agent-drive.mjs";
 import { openLibrary } from "./agent-library.mjs";
 import { storedBudget } from "./agent-budget.mjs";
@@ -103,7 +107,8 @@ async function settingsFor(h, space) {
   if (space !== HOME) {
     const home = await readSettings(h.store, HOME);
     const union = (a = [], b = [], key = (x) => x) => [...new Map([...b, ...a].map((x) => [key(x), x])).values()];
-    if (home) own = { ...own, models: union(own.models, home.models, (m) => m.model), secrets: union(own.secrets, home.secrets) };
+    // The Linux machine is the person's, one for every project: given or not on this page alone.
+    if (home) own = { ...own, models: union(own.models, home.models, (m) => m.model), secrets: union(own.secrets, home.secrets), machine: home.machine === true };
   }
   return (await effectiveSettings({ kernels: h.kernels, store: h.store, space, settings: own, verify: async () => { throw new Error("no Prism ID"); }, origin: location.origin })).settings;
 }
@@ -143,6 +148,79 @@ async function pluginsOf(h) {
   })());
 }
 
+// ---- the person's Linux machine ----------------------------------------------------------------------------------------
+// One machine for the person and all their agents (agent-machine.mjs, B5): made at the first use, its manifest kept in
+// this page's store. Where its objects are served: the link's own place (?kappa= or #kappa=), then machine/sources.json.
+const KAPPA = new URLSearchParams(location.search).get("kappa") ?? new URLSearchParams(location.hash.slice(1)).get("kappa");
+let computerMade = null;
+const computerOf = () => (computerMade ??= (async () => {
+  const h = await library();
+  const { places, catalog } = await machinePlaces({ kappa: KAPPA, base: location.href });
+  if (!catalog) throw Object.assign(new Error("this site names no release of machines"), { code: "machine.release" });
+  // Its way out is the page's own fetch (machine-net.mjs browserFetch): browser native, no credentials, CORS as the web
+  // allows. Its HTTPS is ended here with certificates from the home's own authority, which only its guest trusts.
+  const authority = await storedAuthority(HOME).catch(() => null);
+  return openComputer({ store: h.store, places, catalog, fetchOut: browserFetch, options: { kernels: h.kernels, authority } });
+})().catch((error) => { computerMade = null; throw error; }));
+const computerWatchers = new Set();
+let computerWhy = "";
+/** The computer as the panel and the tools take it, before it is made: each act makes it first. */
+const computerNow = Object.freeze({
+  state: () => state.computer?.state() ?? "asleep",
+  why: () => computerWhy,
+  wake: async () => (await computerOf()).wake().catch((error) => { computerWhy = String(error?.message ?? error); for (const f of computerWatchers) f("asleep"); throw error; }),
+  sleep: async () => (state.computer ? state.computer.sleep() : { slept: false }),
+  run: async (command, options) => (await computerOf()).run(command, options),
+  look: async () => (await computerOf()).look(),
+  input: async (keys) => (await computerOf()).input(keys),
+  type: async (text) => (await computerOf()).type(text),
+  openScreen: () => { computerOf().then((c) => c.openScreen()).catch(() => {}); },
+  closeScreen: () => { state.computer?.closeScreen(); },
+  size: (cols, rows) => { computerOf().then((c) => c.size(cols, rows)).catch(() => {}); },
+  console: (listener) => { const off = []; computerOf().then((c) => off.push(c.console(listener))).catch(() => {}); return () => off.forEach((f) => f()); },
+  display: () => state.computer?.display() ?? null,
+  watch: (f) => { computerWatchers.add(f); return () => computerWatchers.delete(f); },
+  status: async () => (state.computer ? state.computer.status() : { state: "asleep" }),
+  /** Whether the person gave Q the machine: their own settings on this page say so, and nothing else. */
+  given: async () => (await readSettings((await library()).store, HOME))?.machine === true,
+  give: async (yes) => {
+    const h = await library();
+    const own = (await readSettings(h.store, HOME)) ?? { schema: "holospace/agent-settings/1", models: [], privacy: "private", allowed: "write", budget: { perDay: 200000 }, mcp: [], secrets: [] };
+    await writeSettings(h.store, HOME, { ...own, machine: yes === true });
+    // Given: it wakes now, so Q's first command finds it ready.
+    if (yes === true) computerNow.warm();
+  },
+  /**
+   * Wake ahead of need: when the person gives the machine, and each time they send Q a message while it is given. The
+   * wake runs while the model thinks, so a command Q sends a few seconds later finds a shell (machine.run waits for the
+   * same wake, never starts a second). Nothing happens when the machine is not given or is already awake.
+   */
+  warm: () => { computerNow.given().then((yes) => { if (yes && computerNow.state() === "asleep") computerNow.wake().catch(() => {}); }).catch(() => {}); },
+});
+computerOf().then((c) => {
+  state.computer = c;
+  // The person typing at the machine anywhere, the IDE's terminal included, takes it: the hold word decides.
+  c.onPersonTyped(() => { library().then((h) => { const hold = machineHoldOf(h); if (hold.holder("machine") !== "person") hold.personInput("machine"); }).catch(() => {}); });
+  c.watch((s, detail) => { computerWhy = detail?.error ?? detail?.sleepError ?? ""; for (const f of computerWatchers) f(s, detail); }); }).catch(() => {});
+// The machine's input is held once for the page: it is the person's one machine, whichever project is open.
+const machineHold = { hold: null };
+const machineHoldOf = (h) => {
+  if (machineHold.hold) return machineHold.hold;
+  machineHold.hold = openHold({ kernels: h.kernels });
+  // Told to the panel once, whichever project is open (a project's own surfaces are told by its desk).
+  machineHold.hold.watch((surface, holder, { ms }) => { if (holder === "person") state.timings.takeover = ms; for (const f of holdWatchers) f(surface, holder); });
+  return machineHold.hold;
+};
+/** A project's hold, with the machine's input decided by the page's one hold for it. */
+const holdWith = (own, machine) => Object.freeze({
+  holder: (s) => (s === "machine" ? machine : own).holder(s),
+  take: (s) => (s === "machine" ? machine : own).take(s),
+  handBack: (s) => (s === "machine" ? machine : own).handBack(s),
+  personInput: (s) => (s === "machine" ? machine : own).personInput(s),
+  agentInput: (s) => (s === "machine" ? machine : own).agentInput(s),
+  watch: (f) => own.watch(f),
+});
+
 // ---- Q's desk ----------------------------------------------------------------------------------------------------------
 /** The person's day, stored (agent-budget.mjs): one for every project of this page. */
 const budgetOf = (h) => (state.budget ??= storedBudget({ kernels: h.kernels, store: h.store, key: "person", settings: () => readSettings(h.store, HOME) }));
@@ -154,7 +232,7 @@ const holdWatchers = new Set();
  * one plain line, and the project's built app for the App tab.
  */
 function deskOf(h) {
-  const hold = openHold({ kernels: h.kernels });
+  const hold = holdWith(openHold({ kernels: h.kernels }), machineHoldOf(h));
   const desk = { hold, built: null, frame: null, driven: null, stopView: null,
     /** The mounted View, for the agent's view tools, or null when none is on screen. */
     view: () => (desk.driven && desk.frame?.isConnected && !desk.frame.hidden ? desk.driven : null),
@@ -164,17 +242,18 @@ function deskOf(h) {
       const what = String(step.input?.path ?? step.input?.command ?? step.input?.dir ?? step.input?.name ?? "").slice(0, 80);
       // A step refused because the person holds the surface is said as waiting, in the desk's words.
       const held = step.phase === "done" && step.surface && /^held:/.test(String(step.answer));
-      if (state.streaming != null && (step.phase === "start" || held)) post({ type: "stream", stream: state.streaming, kind: "progress", text: held ? sayWith(DESK, "step.held", { what: step.surface === "view" ? "app" : "terminal" }) : sayWith(DESK, DESK[`step.${step.name}`] ? `step.${step.name}` : "step.other", { what: what || step.name }) });
+      if (state.streaming != null && (step.phase === "start" || held)) post({ type: "stream", stream: state.streaming, kind: "progress", text: held ? sayWith(DESK, "step.held", { what: step.surface === "view" ? "app" : step.surface === "machine" ? "computer" : "terminal" }) : sayWith(DESK, DESK[`step.${step.name}`] ? `step.${step.name}` : "step.other", { what: what || step.name }) });
     } };
   hold.watch((surface, holder, { ms }) => { if (holder === "person") state.timings.takeover = ms; for (const f of holdWatchers) f(surface, holder); });
   return desk;
 }
 /** The open project's hold, as the panel takes it: with no project open the agent holds, and nothing is asked. */
 const holdNow = Object.freeze({
-  holder: (surface) => state.open?.desk.hold.holder(surface) ?? "agent",
-  take: (surface) => state.open?.desk.hold.take(surface),
-  handBack: (surface) => state.open?.desk.hold.handBack(surface),
-  personInput: (surface) => state.open?.desk.hold.personInput(surface),
+  // The machine's hold is the page's, whether a project is open or not.
+  holder: (surface) => (surface === "machine" ? machineHold.hold?.holder(surface) : state.open?.desk.hold.holder(surface)) ?? "agent",
+  take: async (surface) => (surface === "machine" ? machineHoldOf(await library()).take(surface) : state.open?.desk.hold.take(surface)),
+  handBack: async (surface) => (surface === "machine" ? machineHoldOf(await library()).handBack(surface) : state.open?.desk.hold.handBack(surface)),
+  personInput: async (surface) => (surface === "machine" ? machineHoldOf(await library()).personInput(surface) : state.open?.desk.hold.personInput(surface)),
   watch: (f) => { holdWatchers.add(f); return () => holdWatchers.delete(f); },
 });
 /**
@@ -296,7 +375,9 @@ async function projectFor(id, firstWords) {
     wrap: (tools, settings) => withWebTools(withHold(withDriveTools(tools, { view: () => desk.view(), mode: () => settings?.runMode ?? "ask", allowlist: () => settings?.allowlist ?? [] }), desk.hold, { onStep: (step) => desk.step(id, step) }),
       // The Browser tab, Q's to open, read and rewrite (agent-web-tools.mjs): hosts the person granted or opened.
       { web: panel.web, hands: panel.hands, granted: () => [...(settings?.web?.hosts ?? []), ...panel.web.hosts()], mode: () => settings?.runMode ?? "ask", allowlist: () => settings?.allowlist ?? [] }),
-    plugins: await pluginsOf(h), catalogue: catalogueOf(), skills: () => skillsOf(h), onHelpers: (helpers) => { if (state.open?.id === id) post({ type: "helpers", helpers }); } });
+    plugins: await pluginsOf(h), catalogue: catalogueOf(), skills: () => skillsOf(h), onHelpers: (helpers) => { if (state.open?.id === id) post({ type: "helpers", helpers }); },
+    // The person's Linux machine: each agent in a folder of its own under /workspace, Q in /workspace itself.
+    machine: machineTools(computerNow, { cwd: folderOf(named?.name) }) });
   const ai = Object.freeze({ ...agent, setTrust });
   // A project open is where a check is about to be asked: what the first one needs (LexLean compiled, Lean's kernel
   // and its library opened) is made ready now, out of sight, as space.mjs does once the editor is drawn. Without it
@@ -577,6 +658,8 @@ async function fromPanel(m) {
       if (state.restoring) { state.timings.restore = performance.now() - state.restoring.t0; if (state.reopened) { state.timings.restoredSinceLoad ??= performance.now(); } state.restoring = null; }
     } else if (m.type === "send") {
       state.sent += 1;
+      // Q may need Linux for this: the person's computer starts waking now, while the model reads the message.
+      computerNow.warm();
       // The person's first message begins the project: from scratch, a new Prism app by init; else the one chosen.
       // (A project begun by the first message is where this visit now is, for back and forward.)
       // A project being opened (a reopened agent) is waited for: what is typed into its conversation is its own.
@@ -708,9 +791,42 @@ const panel = aside({
   library: () => libraryNow(),
   agentFile: (path) => branchFile(path),
   appView: { mount: (frame) => mountApp(frame) },
+  computer: computerNow,
+  attachDisplay,
   onChange: () => { $("aside-toggle").setAttribute("aria-pressed", String(panel.isOpen())); $("aside-toggle").setAttribute("aria-label", panel.isOpen() ? "Hide the panel" : "Show the panel"); },
 });
 $("aside-toggle").addEventListener("click", () => panel.toggle());
+// The details frame at the chat's right: what this chat runs on and with, each a fact this page holds (agents-aside.mjs).
+// The settings are read again at most every 30 s (they pass the team policy word); the rest is read each time it draws.
+let detailsSettings = { at: 0, value: null };
+let kernelPin = null;
+const detailsFrame = details({
+  root: $("details"),
+  onOpen: (kind) => panel.open(kind),
+  facts: async () => {
+    const h = state.h ?? null;
+    if (h && Date.now() - detailsSettings.at > 30_000) detailsSettings = { at: Date.now(), value: await settingsFor(h, state.open?.id ?? HOME).catch(() => null) };
+    const own = detailsSettings.value;
+    kernelPin ??= fetch("./kernels/kernel.json").then((r) => r.json()).catch(() => null);
+    const pin = await kernelPin;
+    const kernels = pin ? [{ name: "holospace", blake3: pin.blake3, vectors: pin.vectors, words: [] }, ...(pin.onDemand ?? []).map((k) => ({ name: k.name, blake3: k.blake3, vectors: k.vectors, words: k.words }))] : [];
+    const budget = h ? await budgetOf(h).state().catch(() => null) : null;
+    const now = computerNow.state();
+    return {
+      runOn: "This tab", model: state.model ?? "Auto",
+      project: state.open ? { name: state.open.name, where: state.open.id === SELF_ID ? "Hologram itself" : null, label: state.open.label ?? null } : null,
+      changes: state.changes ?? [], working: state.open ? state.working.has(state.open.id) : false, task: state.task ?? null, since: state.since ?? null,
+      computer: { state: now, word: DESK[`computer.${now}`] ?? now },
+      privacy: own?.privacy ?? null, allowed: own?.allowed ?? null,
+      budget, connectors: (own?.mcp ?? []).map((m) => ({ name: m.name, url: m.url, grant: m.grant })), kernels,
+    };
+  },
+});
+const detailsPressed = () => { $("details-toggle").setAttribute("aria-pressed", String(detailsFrame.isOpen())); $("details-toggle").setAttribute("aria-label", detailsFrame.isOpen() ? "Hide the details" : "Show the details"); };
+$("details-toggle").addEventListener("click", () => { detailsFrame.toggle(); try { localStorage.setItem("holospace.details", detailsFrame.isOpen() ? "1" : "0"); } catch { /* storage refused */ } detailsPressed(); });
+// Open as the person left it; open by default on a screen wide enough for it beside the chat.
+detailsFrame.show((() => { try { const kept = localStorage.getItem("holospace.details"); return kept === null ? window.innerWidth >= 1280 : kept === "1"; } catch { return false; } })());
+detailsPressed();
 // The agents (agents-roster.mjs): Q first, then the person's named agents. Each act is the roster word's to decide.
 const agentsList = agentsSide({
   list: $("agents"), card: $("agent-card"),

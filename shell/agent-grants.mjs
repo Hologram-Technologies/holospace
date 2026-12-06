@@ -29,6 +29,8 @@ export function checkSettings(s) {
   if (!CLASSES.includes(s.allowed)) refuse("agent.settings", "the agent's class is read, write or network");
   if (!Number.isSafeInteger(s.budget?.perDay) || s.budget.perDay < 0) refuse("agent.settings", "a daily budget in tokens");
   if (s.runMode !== undefined && !["ask", "allowlist", "auto", "everything"].includes(s.runMode)) refuse("agent.settings", "the run mode is ask, allowlist, auto or everything");
+  // The person's Linux machine (agent-machine.mjs): given to Q and the person's agents only by this yes; unset is not given.
+  if (s.machine !== undefined && typeof s.machine !== "boolean") refuse("agent.settings", "the machine is given or not");
   if (!Array.isArray(s.allowlist ?? []) || !(s.allowlist ?? []).every((c) => /^[A-Za-z0-9._-]{1,64}$/.test(c))) refuse("agent.settings", "the allowlist holds command names");
   if (!Array.isArray(s.secrets ?? []) || !(s.secrets ?? []).every((n) => /^[a-z0-9][a-z0-9-]{0,62}$/.test(n))) refuse("agent.settings", "the vault's names are short lower-case names");
   if (!Array.isArray(s.mcp ?? []) || !(s.mcp ?? []).every((m) => typeof m.name === "string" && typeof m.url === "string" && typeof m.grant === "string" && Object.values(m.classes ?? {}).every((c) => CLASSES.includes(c)))) refuse("agent.settings", "an MCP server names its URL, its grant and its tools' classes");

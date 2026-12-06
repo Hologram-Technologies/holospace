@@ -34,9 +34,9 @@ Feature: holospace
     And requests that begin with context are answered by the agent kernel, by HolospaceContext
 
   @HK-27 @build
-  Scenario: A tool call runs only when granted, while the grant is live, signed, by the bound key and in scope, never beyond its grant's effect class (0 read, 1 workspace write, 2 network; class 3 never), never on the network while offline, and a tainted session reaches the network only with the person's yes
+  Scenario: A tool call runs only when granted, while the grant is live, signed, by the bound key and in scope, never beyond its grant's effect class (0 read, 1 workspace write, 2 network; class 3 never), never on the network while offline, and a tainted session reaches the network only with the person's yes; the person's Linux machine is used only by a caller they gave it, never over a read grant, and by a tainted session only with their yes
     Given the model in app/src/HolospaceToolProofs.lex.tex
-    When prism-code check proves its 13 theorems with Lean's kernel
+    When prism-code check proves its 18 theorems with Lean's kernel
     Then model/ids.toml names each of them for this claim, and none is unproved
     And requests that begin with tool are answered by the agent kernel, by HolospaceTool
 
@@ -195,11 +195,18 @@ Feature: holospace
     And requests that begin with curate are answered by the agent kernel, by HolospaceCurate
 
   @HK-71 @build
-  Scenario: An agent writes a project's LexLean modules and nothing else, and only where the model is the source: never a register or manifest, the app's page, a file of a project whose files are code, or anything else; what is derived from the model is written only by the pinned toolchain, never by hand or by an agent
+  Scenario: An agent writes a project's LexLean modules and nothing else, and only where the model is the source: never a register or manifest, the app's page, a file of a project whose files are code, or anything else; what is derived from the model is written only by the pinned toolchain, never by hand or by an agent; and a write from the person's Linux machine never lands in a project's tree
     Given the model in app/src/HolospaceSourceProofs.lex.tex
-    When prism-code check proves its 8 theorems with Lean's kernel
+    When prism-code check proves its 10 theorems with Lean's kernel
     Then model/ids.toml names each of them for this claim, and none is unproved
     And requests that begin with source are answered by the agent kernel, by HolospaceSource
+
+  @HK-711 @build @rejects
+  Scenario: A write from the person's Linux machine into a project's tree is refused: Linux files stay in Q's computer, and a project changes only through the agent's branch or the person's own hand
+    Given the model in app/src/HolospaceSource.lex.tex
+    When a source request meets the rule that answers outside
+    Then the answer is exactly: outside
+    And prism-code build replays an acceptance vector answered with that text
 
   @HK-92 @build
   Scenario: A change that can be undone goes ahead at once; one that cannot waits for the person's fresh yes, with the host's own checks passed and a way that can be undone offered first; an agent never changes the frozen core
@@ -333,6 +340,13 @@ Feature: holospace
     When prism-code check proves its 12 theorems with Lean's kernel
     Then model/ids.toml names each of them for this claim, and none is unproved
     And requests that begin with arrive are answered by the agent kernel, by HolospaceArrive
+
+  @HK-99 @build
+  Scenario: A pack of the machine's pieces is never fetched for what the browser already holds: only the runs it lacks are asked for, and the whole pack only when more than half of it is lacking or nothing keeps pieces by label
+    Given the model in app/src/HolospacePackProofs.lex.tex
+    When prism-code check proves its 5 theorems with Lean's kernel
+    Then model/ids.toml names each of them for this claim, and none is unproved
+    And requests that begin with pack are answered by the agent kernel, by HolospacePack
 
   @CP-C1 @open
   Scenario: Tab next-edit completion: through a granted provider, and in the tab on a pinned local model (Qwen2.5-Coder-0.5B Q4_0, wllama 4.0.0) after a GPU canary; an 8-token completion measured at p50 75 ms on Chrome WebGPU, 95 ms on Chromium with four isolated threads, 391 ms on WebKit, about 1 s on Firefox CPU, against a 150 ms budget; AMD RDNA 3, Windows 11

@@ -1,6 +1,7 @@
 {
-  "comment": "Where the machines' objects are published, each under the 64 hex of its BLAKE3 label, tried in order (a part another refuses is asked of the next) before this site's machine/dist/kappa/: an IPFS gateway's folder (https://<gateway>/ipfs/<root CID>/), a kappa node. None is trusted; the page checks every object against its label. machine/release.mjs makes a release, and machine/filebase-upload.sh pins it.",
+  "comment": "Where the machines' objects are published, each under the 64 hex of its BLAKE3 label, tried in order (a part another refuses is asked of the next) before this site's machine/dist/kappa/: an IPFS gateway's folder (https://<gateway>/ipfs/<root CID>/), a kappa node. None is trusted; the page checks every object against its label. machine/release.mjs makes a release, and machine/filebase-upload.sh pins it. The first place is the owner's Storj folder (decision B17, 2026-12-06, 'for now'): it holds debian, debian-desktop, alpine-desktop and the catalog; every other machine of the catalog is served by the IPFS gateways after it.",
   "sources": [
+    "https://link.storjshare.io/raw/jwzzna5hwljfanr7jjkokbsxelsq/holo-linux/",
     "https://ipfs.filebase.io/ipfs/bafybeicsmjdcvcbixv27ncyz347iqukh57lsu6vm3btw5z6iner6pbzvzi/",
     "https://gateway.pinata.cloud/ipfs/bafybeicsmjdcvcbixv27ncyz347iqukh57lsu6vm3btw5z6iner6pbzvzi/"
   ],

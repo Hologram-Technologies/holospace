@@ -1,0 +1,28 @@
+\begin{lexlean}{AgentsDetailsSurface}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\title{Text application model}
+\begin{semanticmodule}
+structure{
+  name: SurfaceElement,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: id, type: String},
+    {name: parent, type: String},
+    {name: slot, type: String},
+    {name: text, type: String},
+    {name: variant, type: String},
+    {name: action, type: String}
+  ]
+}
+
+definition{
+  name: surface,
+  parameters: [],
+  result: (List SurfaceElement),
+  body: (cons (record SurfaceElement {id := "details", parent := "", slot := "group", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-env-head", parent := "details", slot := "subheading", text := "Environment", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-env", parent := "details", slot := "region", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-meters", parent := "details", slot := "region", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-outputs-head", parent := "details", slot := "subheading", text := "Outputs", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-outputs", parent := "details", slot := "region", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-changes-head", parent := "details", slot := "subheading", text := "Changes", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-changes", parent := "details", slot := "region", text := "", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-tasks-head", parent := "details", slot := "subheading", text := "Background tasks", variant := "", action := ""}) (cons (record SurfaceElement {id := "details-tasks", parent := "details", slot := "region", text := "", variant := "", action := ""}) (nil SurfaceElement)))))))))))
+}
+\end{semanticmodule}
+\end{lexlean}

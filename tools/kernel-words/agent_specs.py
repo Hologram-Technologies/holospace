@@ -16,6 +16,8 @@ def spec(word, hk, title, purpose, fields, outcomes, rules, otherwise, owhy, pro
     SPECS.append(dict(word=word, hk=hk, title=title, purpose=purpose, fields=fields, outcomes=outcomes, rules=rules,
                       otherwise=otherwise, owhy=owhy, props=props, examples=examples, statement=statement))
 
+FAILURES = {"source": [("HK-711", "outside", "A write from the person's Linux machine into a project's tree is refused: Linux files stay in Q's computer, and a project changes only through the agent's branch or the person's own hand")]}
+
 def write(repo, d):
     s = {"schema": "holospace/kernel-spec/1", "actors": [], "limits": {}, "meanings": {}, "name": f"holospace-{d['word']}",
          "title": f"{d['title']} ({d['hk']})", "word": d["word"], "purpose": d["purpose"], "statement": d["statement"],
@@ -24,6 +26,7 @@ def write(repo, d):
          "otherwise": d["otherwise"], "otherwiseWhy": d["owhy"],
          "properties": [prop(i + 1, *p) for i, p in enumerate(d["props"])],
          "examples": [{"request": q, "response": a} for q, a in d["examples"]]}
+    if d["word"] in FAILURES: s["failures"] = [{"id": i, "answer": a, "statement": t} for i, a, t in FAILURES[d["word"]]]
     names = [f[0] for f in d["fields"]]
     def judge(vals):
         for r in s["rules"]:
@@ -165,11 +168,12 @@ spec("tool", "HK-27", "Whether a tool call runs",
   ("signed", ["yes", "no"], "the call carries a valid signature, or comes over the in-tab agent's own channel"),
   ("bound", ["yes", "no"], "the signing key is the one the grant is bound to"),
   ("scoped", ["yes", "no"], "the tool is in the grant's scope"),
-  ("effect", ["read", "write", "network", "other"], "the tool's class: 0 reads nothing outside the call, 1 writes the workspace, 2 reaches the network, 3 any other tool"),
+  ("effect", ["read", "write", "network", "other", "machine"], "the tool's class: 0 reads nothing outside the call, 1 writes the workspace, 2 reaches the network, 3 any other tool, or it uses the person's Linux machine"),
   ("allowed", ["read", "write", "network"], "the highest class the grant allows"),
   ("offline", ["no", "yes"], "whether the browser is offline"),
   ("tainted", ["no", "yes"], "whether the session has read untrusted content"),
-  ("consent", ["none", "fresh"], "whether the person said yes to this call just now")],
+  ("consent", ["none", "fresh"], "whether the person said yes to this call just now"),
+  ("machine", ["no", "yes"], "whether the person gave this caller their Linux machine")],
  ["ok", "ask", "toolNotGranted", "grantRevoked", "callUnsigned", "callKeyNotBound", "toolOutOfScope", "effectBeyondGrant", "networkRefusedOffline"],
  [([("granted", "no")], "toolNotGranted", "no grant, no call"),
   ([("live", "no")], "grantRevoked", "a revoked grant allows nothing"),
@@ -181,7 +185,10 @@ spec("tool", "HK-27", "Whether a tool call runs",
   ([("effect", "network"), ("allowed", "read")], "effectBeyondGrant", "the network beyond a read grant"),
   ([("effect", "network"), ("allowed", "write")], "effectBeyondGrant", "the network beyond a write grant"),
   ([("effect", "network"), ("offline", "yes")], "networkRefusedOffline", "no network call while offline"),
-  ([("effect", "network"), ("tainted", "yes"), ("consent", "none")], "ask", "a tainted session reaches the network only with the person's yes")],
+  ([("effect", "network"), ("tainted", "yes"), ("consent", "none")], "ask", "a tainted session reaches the network only with the person's yes"),
+  ([("effect", "machine"), ("machine", "no")], "effectBeyondGrant", "the machine is used only by a caller the person gave it"),
+  ([("effect", "machine"), ("allowed", "read")], "effectBeyondGrant", "the machine changes what it runs on: beyond a read grant"),
+  ([("effect", "machine"), ("tainted", "yes"), ("consent", "none")], "ask", "a tainted session uses the machine only with the person's yes")],
  "ok", "a granted, live, signed, bound, in-scope call within its class",
  [("never", [("granted", "no")], "ok", "a call only when granted"),
   ("never", [("live", "no")], "ok", "a call only while the grant is live"),
@@ -195,11 +202,19 @@ spec("tool", "HK-27", "Whether a tool call runs",
   ("never", [("effect", "network"), ("offline", "yes")], "ok", "never the network while offline"),
   ("never", [("effect", "network"), ("tainted", "yes"), ("consent", "none")], "ok", "a tainted session never reaches the network without a yes"),
   ("never", [("granted", "no")], "ask", "with no grant, the person is not even asked"),
-  ("always", [("granted", "yes"), ("live", "yes"), ("signed", "yes"), ("bound", "yes"), ("scoped", "yes"), ("effect", "read")], "ok", "a granted read always runs")],
- [("yes yes yes yes yes read read no no none", "ok"), ("no yes yes yes yes read read no no none", "toolNotGranted"),
-  ("yes yes yes yes yes network network no yes none", "ask"), ("yes yes yes yes yes network network yes no none", "networkRefusedOffline"),
-  ("yes yes yes yes yes write read no no none", "effectBeyondGrant")],
- "A tool call runs only when granted, while the grant is live, signed, by the bound key and in scope, never beyond its grant's effect class (0 read, 1 workspace write, 2 network; class 3 never), never on the network while offline, and a tainted session reaches the network only with the person's yes")
+  ("always", [("granted", "yes"), ("live", "yes"), ("signed", "yes"), ("bound", "yes"), ("scoped", "yes"), ("effect", "read")], "ok", "a granted read always runs"),
+  ("never", [("effect", "machine"), ("machine", "no")], "ok", "the machine is never used by a caller the person did not give it"),
+  ("never", [("effect", "machine"), ("machine", "no")], "ask", "with no machine given, the person is not even asked"),
+  ("never", [("effect", "machine"), ("allowed", "read")], "ok", "never beyond the grant: the machine over a read grant"),
+  ("never", [("effect", "machine"), ("tainted", "yes"), ("consent", "none")], "ok", "a tainted session never uses the machine without a yes"),
+  ("always", [("granted", "yes"), ("live", "yes"), ("signed", "yes"), ("bound", "yes"), ("scoped", "yes"), ("effect", "machine"), ("allowed", "write"), ("tainted", "no"), ("machine", "yes")], "ok", "a caller given the machine, with a write grant and a clean session, uses it")],
+ [("yes yes yes yes yes read read no no none no", "ok"), ("no yes yes yes yes read read no no none no", "toolNotGranted"),
+  ("yes yes yes yes yes network network no yes none no", "ask"), ("yes yes yes yes yes network network yes no none no", "networkRefusedOffline"),
+  ("yes yes yes yes yes write read no no none no", "effectBeyondGrant"),
+  ("yes yes yes yes yes machine write no no none yes", "ok"), ("yes yes yes yes yes machine write no no none no", "effectBeyondGrant"),
+  ("yes yes yes yes yes machine read no no none yes", "effectBeyondGrant"), ("yes yes yes yes yes machine network no yes none yes", "ask"),
+  ("yes yes yes yes yes machine network yes no none yes", "ok")],
+ "A tool call runs only when granted, while the grant is live, signed, by the bound key and in scope, never beyond its grant's effect class (0 read, 1 workspace write, 2 network; class 3 never), never on the network while offline, and a tainted session reaches the network only with the person's yes; the person's Linux machine is used only by a caller they gave it, never over a read grant, and by a tainted session only with their yes")
 
 # HK-28 bridge
 spec("bridge", "HK-28", "Whether an external agent's call is admitted",
@@ -749,10 +764,11 @@ spec("curate", "HK-69", "Whether a correction of the knowledge graph applies",
 spec("source", "HK-71", "What may be written where the model is the source",
  "decide whether a write lands, by what the path is (a LexLean module, a register or manifest of the project, the app's page, something derived from the model, or anything else), who writes, and whether the project keeps the model as its one source",
  [("path", ["lexlean", "register", "page", "derived", "other"], "what the path holds: a LexLean module (.lex.tex); a register or manifest (model/*.toml, features/suites/*.feature, prism.toml, lexlean.toml); the app's page (view/: HTML, JavaScript, styles); a file derived from the model (under .prism/); or anything else"),
-  ("principal", ["agent", "person", "toolchain"], "who writes: an agent, the person, or the pinned toolchain deriving from the model"),
+  ("principal", ["agent", "person", "toolchain", "machine"], "who writes: an agent, the person, the pinned toolchain deriving from the model, or the person's Linux machine through its shared folder"),
   ("mode", ["modelfirst", "open"], "whether the project keeps the model as its one source (a Prism project does), or its files are code")],
- ["write", "refuse"],
- [([("path", "derived"), ("principal", "toolchain")], "write", "only the pinned toolchain writes what is derived from the model"),
+ ["write", "refuse", "outside"],
+ [([("principal", "machine")], "outside", "Linux files stay in Q's computer: a project changes only through the agent's branch or the person's own hand (decision B16)"),
+  ([("path", "derived"), ("principal", "toolchain")], "write", "only the pinned toolchain writes what is derived from the model"),
   ([("path", "derived")], "refuse", "a derived file is never edited by hand or by an agent: change the model and derive it again"),
   ([("principal", "agent"), ("mode", "open")], "refuse", "in a project whose files are code, an agent only reads"),
   ([("principal", "agent"), ("path", "register")], "refuse", "an agent writes no register or manifest: the person does"),
@@ -766,9 +782,11 @@ spec("source", "HK-71", "What may be written where the model is the source",
   ("never", [("principal", "agent"), ("path", "page")], "write", "an agent never writes an app's page"),
   ("never", [("principal", "agent"), ("path", "other")], "write", "an agent writes nothing that is not LexLean"),
   ("always", [("path", "lexlean"), ("principal", "agent"), ("mode", "modelfirst")], "write", "where the model is the source, an agent may always change a LexLean module"),
-  ("always", [("path", "derived"), ("principal", "toolchain")], "write", "the toolchain always writes what it derives")],
- [("lexlean agent modelfirst", "write"), ("lexlean agent open", "refuse"), ("register agent modelfirst", "refuse"), ("page agent modelfirst", "refuse"), ("other agent modelfirst", "refuse"), ("other agent open", "refuse"), ("derived agent modelfirst", "refuse"), ("derived toolchain modelfirst", "write"), ("derived person open", "refuse"), ("register person modelfirst", "write"), ("page person modelfirst", "write")],
- "An agent writes a project's LexLean modules and nothing else, and only where the model is the source: never a register or manifest, the app's page, a file of a project whose files are code, or anything else; what is derived from the model is written only by the pinned toolchain, never by hand or by an agent")
+  ("always", [("path", "derived"), ("principal", "toolchain")], "write", "the toolchain always writes what it derives"),
+  ("never", [("principal", "machine")], "write", "a write from the Linux machine never lands in a project's tree"),
+  ("always", [("principal", "machine")], "outside", "a write from the Linux machine is always kept in Q's computer")],
+ [("lexlean agent modelfirst", "write"), ("lexlean machine modelfirst", "outside"), ("other machine open", "outside"), ("lexlean agent open", "refuse"), ("register agent modelfirst", "refuse"), ("page agent modelfirst", "refuse"), ("other agent modelfirst", "refuse"), ("other agent open", "refuse"), ("derived agent modelfirst", "refuse"), ("derived toolchain modelfirst", "write"), ("derived person open", "refuse"), ("register person modelfirst", "write"), ("page person modelfirst", "write")],
+ "An agent writes a project's LexLean modules and nothing else, and only where the model is the source: never a register or manifest, the app's page, a file of a project whose files are code, or anything else; what is derived from the model is written only by the pinned toolchain, never by hand or by an agent; and a write from the person's Linux machine never lands in a project's tree")
 
 
 # HK-70 voice: the speech-to-speech loop (huggingface/speech-to-speech in the tab): the microphone, transcription,
@@ -1050,6 +1068,26 @@ spec("arrive", "HK-95", "Whether a key that arrives is paired with a runtime",
   ("agent valid no within none", "ask"), ("agent valid no within fresh", "pair"), ("stranger valid no within fresh", "refuse"),
   ("owner invalid no within fresh", "refuse"), ("delegate valid yes within none", "refuse"), ("agent none no within fresh", "refuse")],
  "A key is paired with a runtime only when it proved whose it is and was not removed: the runtime's own id at once, a delegate inside its delegation at once, another id's agent only on the person's fresh yes, and a stranger never")
+
+
+# The person's Linux machine (docs/LINUX-VM-SPEED.md step 6): what of a pack of its pieces is fetched. A pack is a run
+# of the machine's 4 KiB pieces, each named by its BLAKE3 label; the browser keeps the pieces it has by label.
+spec("pack", "HK-99", "What of a pack of the machine's pieces is fetched",
+ "decide whether a pack of the Linux machine's labelled pieces is fetched whole, only in the runs the browser lacks, or not at all",
+ [("lacking", ["none", "some", "most"], "how much of the pack the browser's piece store lacks: nothing, at most half of it, or more than half"),
+  ("store", ["kept", "none"], "whether the browser keeps the machine's pieces by label, so a pack can be fetched in part")],
+ ["held", "ranges", "whole"],
+ [([("lacking", "none")], "held", "what the browser holds is never fetched again"),
+  ([("store", "none")], "whole", "with nowhere to keep pieces by label, a pack is fetched whole"),
+  ([("lacking", "most")], "whole", "past half of it lacking, one request costs less than many")],
+ "ranges", "only the runs of pieces the browser lacks are asked for",
+ [("never", [("lacking", "none")], "ranges", "nothing held is fetched again, in part"),
+  ("never", [("lacking", "none")], "whole", "nor whole"),
+  ("never", [("store", "none")], "ranges", "a pack is never fetched in part where nothing keeps its parts"),
+  ("always", [("lacking", "some"), ("store", "kept")], "ranges", "a pack mostly held is always fetched only where it lacks"),
+  ("always", [("lacking", "most")], "whole", "a pack mostly lacking is always fetched whole")],
+ [("none kept", "held"), ("some kept", "ranges"), ("most kept", "whole"), ("some none", "whole"), ("none none", "held")],
+ "A pack of the machine's pieces is never fetched for what the browser already holds: only the runs it lacks are asked for, and the whole pack only when more than half of it is lacking or nothing keeps pieces by label")
 
 
 if __name__ == "__main__":

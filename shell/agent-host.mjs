@@ -50,7 +50,7 @@ export async function mirrorOf(workspace, { root = "/workspace", limit = 20000 }
  * holospace of the agent's own), made at the first verb the agent runs: without it prism-code's and LexLean's verbs
  * answer that no Prism shell is attached, which is all an agent could do in the page before this was given.
  */
-export function sessionOn({ kernels, vault, store, live, branch, settings, session, root = "/workspace", execFor = null, wrap = (tools) => tools, plugins = null, onHelpers = () => {}, catalogue = null, budget = null }) {
+export function sessionOn({ kernels, vault, store, live, branch, settings, session, root = "/workspace", execFor = null, wrap = (tools) => tools, plugins = null, onHelpers = () => {}, catalogue = null, budget = null, machine = null }) {
   const granted = settings?.models?.[0] ? grantFor(settings, settings.models[0].model) : null;
   // Each branch runs prism-code's verbs in a project holospace of its own, made at its first verb (Q's and each helper's).
   // The options go with the line: `verb` says the line is a prism-code verb, whose writes are the toolchain's (HK-71).
@@ -62,7 +62,8 @@ export function sessionOn({ kernels, vault, store, live, branch, settings, sessi
   // `wrap` adds tools the page has and this module does not know of (the network's: agent-net.mjs; the app's View:
   // agent-drive.mjs). It is given the settings too, for a tool that follows the person's run mode. `plugins` are the
   // person's (agent-plugins.mjs), offered to Q and its helpers alike.
-  const toolsOn = (b) => wrap(agentTools({ kernels, branch: b, store, root, exec: execOf(b), runMode: settings?.runMode ?? "ask", allowlist: settings?.allowlist ?? [], plugins, catalogue, personSkills: async () => (typeof settings?.skillsNow === "function" ? await settings.skillsNow() : []) }), settings);
+  // `machine`: the person's Linux machine's tools for this session (agent-machine.mjs machineTools), or null.
+  const toolsOn = (b) => wrap(agentTools({ kernels, branch: b, store, root, exec: execOf(b), runMode: settings?.runMode ?? "ask", allowlist: settings?.allowlist ?? [], plugins, catalogue, personSkills: async () => (typeof settings?.skillsNow === "function" ? await settings.skillsNow() : []), machine }), settings);
   return agentSession({ kernels, vault, store, live, branch, tools: toolsOn(branch), memo: createMemo({ kernels }), session, root,
     model: granted ? { provider: granted.provider, grant: granted.grant } : { provider: null, grant: null },
     settings: { ...(settings ?? {}), allowed: settings?.allowed ?? "read", 
@@ -74,7 +75,7 @@ export function sessionOn({ kernels, vault, store, live, branch, settings, sessi
  * The page's agent for the IDE: { ai, live }. `workspace` is the holospace's gated workspace; `settings()` gives the
  * effective settings or null. `ai.branch.promote` also writes each accepted change to `workspace`. `execFor` as sessionOn takes it.
  */
-export async function pageAgent({ kernels, store, workspace, vault, settings, session = "ide", root = "/workspace", execFor = null, check = null, wrap, plugins = null, onHelpers = () => {}, catalogue = null, skills = async () => [], budget = null, transcript = session }) {
+export async function pageAgent({ kernels, store, workspace, vault, settings, session = "ide", root = "/workspace", execFor = null, check = null, wrap, plugins = null, onHelpers = () => {}, catalogue = null, skills = async () => [], budget = null, transcript = session, machine = null }) {
   // The model in the tab, should the person have granted it (agent-local-chat.mjs): opened from this page's store, the
   // grant being their yes to fetch it once, at the first call that names it.
   setLocalOpener(() => openLocalChat({ kernels, store, approval: true }));
@@ -82,9 +83,11 @@ export async function pageAgent({ kernels, store, workspace, vault, settings, se
   const branch = await openBranch({ kernels, store, live, session, root });
   // Trust and the granted models are read from the settings when they are needed, so a yes the person gives, or a
   // model they grant, counts at once.
-  const s = sessionOn({ kernels, vault, store, live, branch, settings: { ...((await settings()) ?? {}), trustNow: async () => (await settings())?.trust ?? null, modelsNow: async () => (await settings())?.models ?? [], skillsNow: skills },
+  const s = sessionOn({ kernels, vault, store, live, branch, settings: { ...((await settings()) ?? {}), trustNow: async () => (await settings())?.trust ?? null, modelsNow: async () => (await settings())?.models ?? [], skillsNow: skills,
+      // Whether the person gave the machine is read at each turn, so their yes counts at once.
+      machineNow: async () => (await settings())?.machine === true },
     // The branch is the session's; the transcript may be a chain of the caller's own naming (a page with many projects gives each its own).
-    session: transcript, root, execFor, wrap, plugins, onHelpers, catalogue, budget });
+    session: transcript, root, execFor, wrap, plugins, onHelpers, catalogue, budget, machine });
   // The person's own changes since the copy was made (docs/SELF-EDIT-STRESS.md): the copy is read once, when the
   // project opens, and the person goes on writing their project (the editor, a terminal, a build). Before the agent
   // reads and before a review is shown, each file of the workspace that differs from the copy is read again into it.

@@ -117,7 +117,7 @@ export async function hologramRuntime({ dir, home, allow = "write", promote = fa
   // promote: the tool word decides it as a write, then the apply word with the owner's grant; each change the branch
   // promoted is then written to the folder (or removed), and nothing else is.
   const promoteTool = async () => {
-    const [said] = await askAll(h.kernels, [["tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect: "write", allowed: allow, offline: "no", tainted: "no", consent: "none" }]]);
+    const [said] = await askAll(h.kernels, [["tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect: "write", allowed: allow, offline: "no", tainted: "no", consent: "none", machine: "no" }]]);
     if (said !== "ok") return { answer: said };
     const out = await branch.promote({ grant: true });
     if (out.answer !== "apply") return { answer: "ok", result: { error: "agent.apply", message: `the apply word answered ${out.answer}` } };
@@ -185,7 +185,7 @@ export async function hologramAgent({ dir, home, allow = "write", promote = fals
   let rt = await hologramRuntime({ dir: current.dir, home, allow, promote, model, fetch, log });
   let account = null;
   const { askAll } = await import("../agent-kernel.mjs");
-  const decided = async (effect) => (await askAll(rt.kernels, [["tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect, allowed: allow, offline: "no", tainted: "no", consent: "none" }]]))[0];
+  const decided = async (effect) => (await askAll(rt.kernels, [["tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect, allowed: allow, offline: "no", tainted: "no", consent: "none", machine: "no" }]]))[0];
   const named = (name) => typeof name === "string" && /^[a-z0-9][a-z0-9-]{0,62}$/.test(name);
   const fail = (error, message) => ({ answer: "ok", result: { error, message } });
   async function space({ action, name }) {

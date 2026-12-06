@@ -53,13 +53,15 @@ export function loadXterm({ labelOf = null, base = new URL("./terminal/xterm/", 
  * An xterm in `element`. `convertEol`: a lone line feed starts a new line, as a terminal's own line discipline
  * would (a WASI program writes "\n"); a machine with a tty of its own (the Linux machine) turns it off.
  */
-export async function openTerminal(element, { labelOf = null, convertEol = true, fontSize = 13, scrollback = 5000 } = {}) {
+export async function openTerminal(element, { labelOf = null, convertEol = true, fontSize = 13, scrollback = 5000, lineHeight = 1, cursorStyle = "block", fontFamily = null, theme = null, fontWeightBold = "bold" } = {}) {
   const { Terminal, FitAddon } = await loadXterm({ labelOf });
   const style = getComputedStyle(element);
   const term = new Terminal({
-    convertEol, fontSize, scrollback, cursorBlink: true, allowProposedApi: false,
-    fontFamily: style.getPropertyValue("--font-mono").trim() || "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    theme: { background: style.getPropertyValue("--term-background").trim() || "#111", foreground: style.getPropertyValue("--term-foreground").trim() || "#eee" },
+    convertEol, fontSize, scrollback, lineHeight, cursorStyle, cursorBlink: true, allowProposedApi: false, fontWeightBold,
+    fontFamily: fontFamily ?? (style.getPropertyValue("--font-mono").trim() || "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"),
+    theme: { background: style.getPropertyValue("--term-background").trim() || "#111", foreground: style.getPropertyValue("--term-foreground").trim() || "#eee",
+      ...(style.getPropertyValue("--term-cursor").trim() ? { cursor: style.getPropertyValue("--term-cursor").trim() } : {}),
+      ...(style.getPropertyValue("--term-selection").trim() ? { selectionBackground: style.getPropertyValue("--term-selection").trim() } : {}), ...(theme ?? {}) },
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -69,6 +71,34 @@ export async function openTerminal(element, { labelOf = null, convertEol = true,
   const watcher = typeof ResizeObserver === "function" ? new ResizeObserver(refit) : null;
   watcher?.observe(element);
   return Object.assign(term, { refit, release() { watcher?.disconnect(); term.dispose(); } });
+}
+
+/**
+ * Windows Terminal's keys on an xterm: Ctrl+C copies when text is selected (else it is ^C), Ctrl+Shift+C copies,
+ * Ctrl+V and Ctrl+Shift+V paste, a right click copies the selection or pastes, Ctrl+= Ctrl+- Ctrl+0 change the
+ * text size, Ctrl+Shift+Up/Down scroll a line. Gives a remover.
+ */
+const CODES = Object.freeze({ KeyC: "c", KeyV: "v", Equal: "=", NumpadAdd: "+", Minus: "-", NumpadSubtract: "-", Digit0: "0", Numpad0: "0", ArrowUp: "arrowup", ArrowDown: "arrowdown" });
+export function windowsKeys(term, element, { fontSize = term.options.fontSize, refit = term.refit } = {}) {
+  const copy = () => { if (!term.hasSelection()) return false; const text = term.getSelection(); if (text) navigator.clipboard?.writeText(text).catch(() => {}); term.clearSelection(); return true; };
+  const paste = () => { navigator.clipboard?.readText?.().then((text) => { if (text) term.paste(text); }).catch(() => {}); };
+  const size = (to) => { term.options.fontSize = Math.min(32, Math.max(8, to)); refit?.(); };
+  term.attachCustomKeyEventHandler((event) => {
+    if (event.type !== "keydown" || !event.ctrlKey || event.altKey || event.metaKey) return true;
+    // The key's name, else its place (some keyboards and drivers name only the place).
+    const key = event.key ? event.key.toLowerCase() : (CODES[event.code] ?? "");
+    if (key === "c" && (event.shiftKey || term.hasSelection())) { event.preventDefault(); copy(); return false; }
+    // The browser's own paste reaches xterm's input, which pastes as a terminal does (bracketed, when asked).
+    if (key === "v") return false;
+    if (!event.shiftKey && (key === "=" || key === "+")) { event.preventDefault(); size(term.options.fontSize + 1); return false; }
+    if (!event.shiftKey && key === "-") { event.preventDefault(); size(term.options.fontSize - 1); return false; }
+    if (!event.shiftKey && key === "0") { event.preventDefault(); size(fontSize); return false; }
+    if (event.shiftKey && (key === "arrowup" || key === "arrowdown")) { event.preventDefault(); term.scrollLines(key === "arrowup" ? -1 : 1); return false; }
+    return true;
+  });
+  const menu = (event) => { event.preventDefault(); if (!copy()) paste(); };
+  element.addEventListener("contextmenu", menu);
+  return () => element.removeEventListener("contextmenu", menu);
 }
 
 /** The rows the terminal shows now, each without its trailing blanks, without the empty rows at the end. */

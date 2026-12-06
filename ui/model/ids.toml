@@ -50,5 +50,5 @@ theorems = ["HelperRoles.no_helper_reaches_the_network"]
 id = "UI-02"
 level = "build"
 suite = "app"
-statement = "The words of Q's desk hold recovery text for each of the eleven refusals the roster, hold and budget words give"
+statement = "The words of Q's desk hold recovery text for each of the twelve refusals the roster, hold, budget and source words give"
 theorems = ["AgentDesk.every_refusal_has_its_words"]

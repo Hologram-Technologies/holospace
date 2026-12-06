@@ -9,11 +9,14 @@
 // word's initial state; a run does not survive a reload either, so nothing of the agent's is waiting to use it.
 import { ask } from "./agent-kernel.mjs";
 
-/** The surfaces a hold is kept for. */
-export const SURFACES = Object.freeze(["terminal", "view"]);
+/** The surfaces a hold is kept for: the project's terminal, the app's View, and the person's Linux machine. */
+export const SURFACES = Object.freeze(["terminal", "view", "machine"]);
 
-/** The tools that send input, and where: the terminal's lines and the toolchain's verbs; presses and typing on the View. */
-export const surfaceOfTool = (name) => (name === "run_command" || String(name).startsWith("prism.") ? "terminal" : name === "view_press" || name === "view_type" ? "view" : null);
+/**
+ * The tools that send input, and where: the terminal's lines and the toolchain's verbs; presses and typing on the View;
+ * commands and keys on the machine (looking sends nothing).
+ */
+export const surfaceOfTool = (name) => (name === "run_command" || String(name).startsWith("prism.") ? "terminal" : name === "view_press" || name === "view_type" ? "view" : name === "machine.run" || name === "machine.input" ? "machine" : null);
 
 /**
  * Gives { holder(surface), take(surface), handBack(surface), personInput(surface), agentInput(surface), watch(f) }.

@@ -10,6 +10,9 @@
 //             Q's changes lands there, before its check and before it is kept (a two-way door: nothing is written
 //             by drawing). Opened by itself the first time Q changes a surface. Its controls answer nothing here.
 //   App       the project's built app, in a sealed frame as every View is, once a build exists and verifies.
+//   Computer  the person's Linux machine (agent-machine.mjs): Debian in this tab, its console, what Q runs there, and
+//             its screen where it has a display. It wakes on use and sleeps when nobody uses it. One for the person and
+//             all their agents, and the tab says it is not a wall between them.
 // The panel follows the agent (docs/Q-BOT-PHASE1.md): `follow(step)` is told each step the agent takes, and the File,
 // Terminal and App tabs show what it is touching. The person can take the terminal or the app over at any moment;
 // who holds each is the hold word's to decide (agent-hold.mjs), and this file only shows it and reports the presses.
@@ -38,10 +41,25 @@ const el = (tag, props = {}, ...children) => {
 };
 const SVG = "http://www.w3.org/2000/svg";
 const glyph = (d) => { const s = document.createElementNS(SVG, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); for (const part of d.split("|")) { const p = document.createElementNS(SVG, "path"); p.setAttribute("d", part); s.append(p); } return s; };
-const ICON = { file: "M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z|M14 3v4h4", terminal: "M4 5h16v14H4z|M8 10l3 2.5L8 15|M13 15h4", app: "M4 5h16v14H4z|M4 9h16", preview: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z|M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", plus: "M12 5v14M5 12h14", close: "M7 7l10 10M17 7L7 17", expand: "M9 4H4v5M15 20h5v-5M4 4l6 6M20 20l-6-6",
+const ICON = { computer: "M3 5h18v11H3z|M8 20h8|M12 16v4", file: "M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z|M14 3v4h4", terminal: "M4 5h16v14H4z|M8 10l3 2.5L8 15|M13 15h4", app: "M4 5h16v14H4z|M4 9h16", preview: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z|M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", plus: "M12 5v14M5 12h14", close: "M7 7l10 10M17 7L7 17", expand: "M9 4H4v5M15 20h5v-5M4 4l6 6M20 20l-6-6",
   "new-tab": "M12 5v14M5 12h14", back: "M15 6l-6 6 6 6", forward: "M9 6l6 6-6 6", reload: "M20 11a8 8 0 1 0-2.3 5.7|M20 5v6h-6", open: "M14 4h6v6|M20 4l-8 8|M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
   pick: "M5 3l6 16 2.2-6.8L20 10z", web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M3 12h18|M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z", draw: "M4 20c4-1 5-6 8-8s5 0 8-4", box: "M5 5h14v14H5z", note: "M5 5h14v10H9l-4 4z", changes: "M8 4v16M4 8h8M12 16h8", session: "M4 5h16v14H4z|M15 5v14", folder: "M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z", laptop: "M5 6h14v9H5z|M3 18h18", spark: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6", key: "M7 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M10 11h10M17 11v3M20 11v2", spin: "M12 4a8 8 0 1 0 8 8", "tools-close": "M7 7l10 10M17 7L7 17", dot: "M12 11.5a.5.5 0 1 0 0 1" };
 const dec = new TextDecoder();
+// What a console shows: control sequences dropped, carriage returns and backspaces honoured (machine-app.mjs plain).
+// Windows Terminal's Campbell scheme, its default: background, foreground and the sixteen colours programs ask for.
+const CAMPBELL = Object.freeze({ background: "#0C0C0C", foreground: "#CCCCCC", cursor: "#FFFFFF", selectionBackground: "#FFFFFF40",
+  black: "#0C0C0C", red: "#C50F1F", green: "#13A10E", yellow: "#C19C00", blue: "#0037DA", magenta: "#881798", cyan: "#3A96DD", white: "#CCCCCC",
+  brightBlack: "#767676", brightRed: "#E74856", brightGreen: "#16C60C", brightYellow: "#F9F1A5", brightBlue: "#3B78FF", brightMagenta: "#B4009E", brightCyan: "#61D6D6", brightWhite: "#F2F2F2" });
+const plainText = (text) => {
+  let out = "";
+  for (const part of String(text).replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007]*\u0007|\u001b[@-_]/g, "").replace(/\r+\n/g, "\n").split(/(\n|\r|\u0008)/)) {
+    if (part === "\n") out += "\n";
+    else if (part === "\r") out = out.slice(0, out.lastIndexOf("\n") + 1);
+    else if (part === "\u0008") { if (out && !out.endsWith("\n")) out = out.slice(0, -1); }
+    else out += part;
+  }
+  return out;
+};
 const SKIP = new Set(["node_modules", ".git", ".claude", ".agents", "target"]);
 const derivedPath = (path) => path.split("/").includes(".prism");
 
@@ -54,7 +72,7 @@ const derivedPath = (path) => path.split("/").includes(".prism");
  */
 export function aside({ root, project, toolchain, check, ideLink, walk, projection = async () => null, surface = async () => null, session = () => null, changes = async () => [], onKeep = () => {}, onChange = () => {}, onPick = () => {},
   extension = () => null, keepPage = async () => {},
-  desk = {}, hold = null, library = async () => [], agentFile = async () => null, appView = null }) {
+  desk = {}, hold = null, library = async () => [], agentFile = async () => null, appView = null, computer = null, attachDisplay = null }) {
   const word = (key, what = "") => String(desk[key] ?? key).replace("{what}", what);
   const tabs = [];
   let active = -1, seq = 0;
@@ -304,6 +322,7 @@ export function aside({ root, project, toolchain, check, ideLink, walk, projecti
 
   const none = (text) => el("p", { class: "aside-none", text });
   const TITLES = { new: "New tab", session: "Session", changes: "Changes", web: "Browser", file: "File", terminal: "Terminal", preview: "Preview", app: "App" };
+  TITLES.computer = word("computer.title");
 
   // ---- the cards ---------------------------------------------------------------------------------------------------
   function cards(tab) {
@@ -315,7 +334,8 @@ export function aside({ root, project, toolchain, check, ideLink, walk, projecti
       card("file", "File", ICON.file, "A file of this project, read only, with what LexLean says of it"),
       card("terminal", "Terminal", ICON.terminal, "The project's own shell: check, build, verify, lexlean"),
       card("preview", "Preview", ICON.preview, "The project's interface, drawn from its model as Q changes it"),
-      appView ? card("app", "App", ICON.app, "The project's built app, here beside the chat") : card("app", "App ↗", ICON.app, "The built app, in the editor"));
+      appView ? card("app", "App", ICON.app, "The project's built app, here beside the chat") : card("app", "App ↗", ICON.app, "The built app, in the editor"),
+      computer ? card("computer", word("computer.title"), ICON.computer, word("computer.card")) : null);
   }
 
   // ---- the session: what this chat works in and on, as Claude Desktop's side panel shows it --------------------------
@@ -814,6 +834,103 @@ export function aside({ root, project, toolchain, check, ideLink, walk, projecti
   }
   // A press or a key inside the app takes it too: the page hears it from the View itself (view.mjs serveTouched).
 
+  // ---- the computer ------------------------------------------------------------------------------------------------
+  // The person's Linux machine: its console as the screen shows it, with what Q runs there marked Q$, as the terminal's
+  // lines are. A line typed here goes to the console and takes the machine (the hold word decides). Whether Q may use
+  // it at all is the person's yes (the tool word's machine class), given here or in Customize.
+  const MACHINE = [];
+  const machinePainters = new Set();
+  const machineTyped = (text) => { MACHINE.push(text); if (MACHINE.length > 4000) MACHINE.splice(0, MACHINE.length - 4000); for (const paint of machinePainters) paint(text); };
+  // A line of the panel's own (a refusal Q met), as a terminal shows it: each line starts at the left edge.
+  const machineSaid = (text) => machineTyped(text.replace(/\r?\n/g, "\r\n"));
+  // The console's own output, kept from the start: the tab shows the prompt the machine waits at when it is opened.
+  if (computer) computer.console((text) => { if (text) machineTyped(text); });
+  function computerTab(tab) {
+    // One row: a dot and one word for the machine's state, its one action, and who holds it (Take over / Hand back).
+    // One quiet line under it: that it is shared by the person's agents, and Q's access with a small Revoke. Before the
+    // person has given it, that line is the one question instead: "Let Q use this computer?" Allow.
+    const status = el("div", { class: "aside-computer-state", role: "status" });
+    const meta = el("div", { class: "aside-computer-meta" });
+    // One row: the state, then what is shared and Q's access, then (only while the person holds it) Hand back. Typing
+    // in the terminal wakes the machine and takes it; it sleeps by itself when nobody uses it. Nothing else to press.
+    const head = el("div", { class: "aside-computer-head" }, el("span", { class: "aside-computer-dot", "aria-hidden": "true" }), status, meta, holdStrip("machine"));
+    // The console, in a real terminal: xterm (terminal.mjs, the IDE's own, each file held to its pinned label), fed what
+    // the machine prints and given what the person types, keys as they are. Until it has loaded, and where it cannot,
+    // the console is plain text (`.aside-screen`), as it always was.
+    const out = el("pre", { class: "aside-screen", "aria-live": "polite", "aria-label": "The computer's console" });
+    const termBox = el("div", { class: "aside-xterm", "aria-label": "The computer's terminal" });
+    const screen = el("canvas", { class: "aside-display", hidden: true, tabindex: "0", "aria-label": "The computer's screen" });
+    let shownDisplay = null;
+    let term = null;
+    const paint = (text) => {
+      out.textContent = plainText(MACHINE.join("")).split("\n").slice(-400).join("\n");
+      out.scrollTop = out.scrollHeight;
+      if (term && typeof text === "string") term.write(firstOut(text));
+    };
+    const firstOut = (text) => {
+      if (!term?.fresh) return text;
+      const kept = text.replace(/^(?:\r?\n)+/, "");
+      if (kept) term.fresh = false;
+      return kept;
+    };
+    machinePainters.clear(); machinePainters.add(paint);
+    // The person's keys take the machine (the hold word decides), then go to its console as typed.
+    const typed = async (data) => {
+      if (hold && hold.holder("machine") !== "person") await hold.personInput("machine");
+      await computer.type(data).catch((error) => machineSaid(`\nnot sent: ${error?.message ?? error}\n`));
+    };
+    tab.releaseTerm?.();
+    import(/* @vite-ignore */ new URL("./terminal.mjs", import.meta.url).href)
+      // Windows Terminal's own look (its default profile, Campbell): the console a person on Windows knows.
+      // Bold is the bright colour at the normal weight, as Windows Terminal draws it.
+      .then((t) => t.openTerminal(termBox, { convertEol: false, fontSize: 14, lineHeight: 1.2, cursorStyle: "bar", fontFamily: '"Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace', theme: CAMPBELL, fontWeightBold: "normal" })
+        .then((opened) => { opened.releaseKeys = t.windowsKeys(opened, termBox); return opened; }))
+      .then((opened) => {
+        if (!termBox.isConnected && !document.body.contains(termBox)) { opened.release(); return; }
+        term = opened;
+        // Like a terminal window opening: who it is, one blank line, then the prompt (or, asleep, what wakes it). The
+        // console's own first line feeds are dropped, so there is one blank line, not two.
+        term.write(`${word("computer.banner")}\r\n${word("computer.banner.shared")}\r\n\r\n`);
+        term.fresh = true;
+        term.write(firstOut(MACHINE.join("")));
+        term.onData((data) => { typed(data); });
+        term.onResize(({ cols, rows }) => computer.size?.(cols, rows));
+        computer.size?.(term.cols, term.rows);
+        computer.openScreen?.();
+        termBox.dataset.xterm = "ready";
+        // Ready to type into at once, as a terminal window is when it opens.
+        term.focus();
+        out.hidden = true;
+        tab.releaseTerm = () => { computer.closeScreen?.(); term?.releaseKeys?.(); term?.release(); term = null; };
+      })
+      .catch(() => { termBox.hidden = true; out.hidden = false; });
+    const paintState = async () => {
+      const now = computer.state();
+      const given = await Promise.resolve().then(() => computer.given?.()).catch(() => null);
+      head.dataset.state = now;
+      status.dataset.state = now;
+      // A failure is one plain sentence; its technical reason only on hover.
+      const why = computer.why?.() ?? "";
+      status.replaceChildren(...[el("span", { class: "says", text: word(`computer.${now}`), title: now === "sleeping" ? word("computer.sleeping.note") : null }),
+        now === "asleep" && why ? el("span", { class: "aside-computer-failed", title: why, text: word("computer.failed") }) : null].filter(Boolean));
+      // The person's yes, or taking it back: the tool word's machine class reads it at Q's next step.
+      const give = given === null ? null : el("button", { type: "button", class: given ? "aside-computer-give quiet" : "aside-computer-give", "data-given": String(given), text: word(given ? "computer.revoke" : "computer.give"), title: given ? word("computer.revoke.note") : null, on: { click: async () => { await computer.give?.(!given); paintState(); } } });
+      meta.dataset.given = String(given);
+      meta.replaceChildren(...[given === false ? null : el("span", { class: "aside-computer-shared", text: word("computer.shared"), title: word("computer.shared.note") }),
+        given === null ? null : el("span", { class: "aside-computer-grant", "data-given": String(given) }, el("span", { text: word(given ? "computer.given" : "computer.notgiven") }), give)].filter(Boolean));
+      const display = computer.display?.();
+      if (display && attachDisplay && shownDisplay !== display) { shownDisplay = display; screen.hidden = false; tab.stopDisplay?.(); tab.stopDisplay = attachDisplay(screen, display).stop; }
+    };
+    tab.unwatch?.();
+    tab.unwatch = computer.watch(() => { if (status.isConnected) paintState(); });
+    // A press on the screen takes it too.
+    screen.addEventListener("pointerdown", () => { if (hold && hold.holder("machine") !== "person") hold.personInput("machine"); });
+    paint();
+    paintState();
+    out.hidden = true;
+    return el("div", { class: "aside-term aside-computer" }, head, screen, termBox, out);
+  }
+
   // ---- following the agent ------------------------------------------------------------------------------------------
   const wide = () => (typeof matchMedia === "function" ? matchMedia("(min-width: 60.01rem)").matches : true);
   /** The tab of this kind, made when there is none, and put in front unless the person holds what is in front. */
@@ -823,7 +940,7 @@ export function aside({ root, project, toolchain, check, ideLink, walk, projecti
     if (at < 0) { tabs.push({ id: (seq += 1), kind, title: TITLES[kind], followed: true }); at = tabs.length - 1; }
     if (kind === "file" && path) { tabs[at].path = path; tabs[at].title = path.split("/").pop(); }
     const shownNow = tabs[active];
-    const held = hold && shownNow && ((shownNow.kind === "terminal" && hold.holder("terminal") === "person") || (shownNow.kind === "app" && hold.holder("view") === "person"));
+    const held = hold && shownNow && ((shownNow.kind === "terminal" && hold.holder("terminal") === "person") || (shownNow.kind === "app" && hold.holder("view") === "person") || (shownNow.kind === "computer" && hold.holder("machine") === "person"));
     // A narrow window shows the panel in place of the chat: there it is not opened unasked, only kept up to date.
     if (root.hidden && !wide()) return;
     if (held && at !== active) { paintStrip(); return; }
@@ -851,6 +968,15 @@ export function aside({ root, project, toolchain, check, ideLink, walk, projecti
         // A build that passed is what the App tab shows next: an App tab in front is drawn again with it.
         if (step.name === "prism.build" && r.status === 0 && appView && !root.hidden && tabs[active]?.kind === "app") draw();
       }
+    } else if (String(step.name).startsWith("machine.") && computer) {
+      // What Q does on the computer: the command it runs, then what came back and how it ended; a look or keys, said.
+      const what = step.name === "machine.run" ? String(input.command ?? "") : step.name === "machine.input" ? `(keys) ${String(input.text ?? "")}${(input.keys ?? []).join(" ")}` : "(looks at the screen)";
+      // A command that runs is shown by the machine itself, on every view of its console (agent-machine.mjs run): here
+      // only what never reached it, a refusal, is written.
+      if (step.phase === "start") front("computer");
+      else if (refused) machineSaid(`\nQ# ${what}\n(not run: ${step.answer})\n`);
+      else if (step.answer === "ok" && typeof step.result?.error === "string") machineSaid(`\nQ# ${what}\nrefused: ${step.result.message ?? step.result.error}\n`);
+      else if (step.answer === "ok" && step.name !== "machine.run") machineSaid(`\nQ# ${what}\n`);
     } else if (step.surface === "view") {
       if (step.phase === "start" && appView) front("app");
     } else if (step.phase === "done" && step.answer === "ok" && ["write_file", "delete_file", "surface.patch"].includes(step.name) && typeof input.path === "string" && !(step.result && typeof step.result.error === "string")) {
@@ -909,6 +1035,7 @@ export function aside({ root, project, toolchain, check, ideLink, walk, projecti
       : tab.kind === "file" ? await file(tab)
       : tab.kind === "preview" ? await preview(tab)
       : tab.kind === "app" ? await app(tab)
+      : tab.kind === "computer" && computer ? computerTab(tab)
       : terminal(tab);
     if (mine !== drawing) return; // another tab was chosen while this one was being read
     // The live pages stay where they are (a frame taken out of the page and put back loads again): the rest is drawn.
@@ -961,5 +1088,94 @@ export function aside({ root, project, toolchain, check, ideLink, walk, projecti
     else if (tabs[active]?.kind === "preview" && tabs[active].paint) tabs[active].paint();
   };
   return { toggle: () => show(root.hidden), open, openFile, refresh, surfaceChanged, isOpen: () => !root.hidden, web, hands,
-    follow, appFrame: () => appFrame, screen: () => SCREEN.join(""), tabs: () => tabs.map((t, i) => ({ kind: t.kind, path: t.path ?? null, active: i === active })) };
+    follow, appFrame: () => appFrame, screen: () => SCREEN.join(""), machineScreen: () => plainText(MACHINE.join("")), tabs: () => tabs.map((t, i) => ({ kind: t.kind, path: t.path ?? null, active: i === active })) };
+}
+
+// ---- the details frame: what this chat runs on and with, at the right of the chat (AgentsDetailsSurface.lex.tex) -------
+// Each row is a fact the page holds, said as it is: where Q runs, the project and its κ-label, the model, the person's
+// computer, the day's budget as the budget word keeps it (HK-98), the MCP servers and their grants, the kernels that
+// decide every act (each pinned by its BLAKE3 label, with the acceptance vectors it passed), Q's branch and what runs.
+// `facts()` gives them (agents.mjs); `onOpen(kind)` opens a panel tab; nothing here decides anything.
+const DETAIL_ICON = { shield: "M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z|M9 12l2 2 4-4", plug: "M9 3v5M15 3v5|M7 8h10v3a5 5 0 0 1-10 0z|M12 16v5", gauge: "M4 15a8 8 0 1 1 16 0|M12 15l4-5", lock: "M6 11h12v9H6z|M8 11V8a4 4 0 0 1 8 0v3", branch: "M7 4v12|M7 16a3 3 0 1 0 0 .01|M17 8a3 3 0 1 0 0-.01|M17 8c0 5-10 3-10 8", people: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M3 20c0-3 3-5 6-5s6 2 6 5|M16 5a3 3 0 0 1 0 6|M17 15c2 .5 4 2 4 5" };
+// Each kernel by what it keeps safe, in a person's words.
+const KERNEL_NAMES = Object.freeze({ holospace: "Apps", runtime: "Programs", agent: "Agent", work: "Projects", voice: "Voice", net: "Network" });
+const agesOf = (ms) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : ms < 3_600_000 ? `${Math.round(ms / 60_000)}m` : `${Math.round(ms / 3_600_000)}h`);
+const tokens = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+const shortLabel = (label) => String(label ?? "").replace(/^blake3:/, "").slice(0, 10);
+const engineOf = (nav = globalThis.navigator) => {
+  const ua = nav?.userAgent ?? "";
+  return /Firefox\//.test(ua) ? "Firefox" : /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chromium" : /Safari\//.test(ua) ? "Safari" : "this browser";
+};
+export function details({ root, facts, onOpen = () => {} }) {
+  // One row: an icon, a name, and on the right a quiet value (or a chevron to what it opens).
+  const row = (icon, name, value = null, props = {}) => el(props.on ? "button" : "div", { class: "aside-row", ...(props.on ? { type: "button" } : {}), ...props },
+    icon ? glyph(icon) : null, el("span", { class: "name", text: name }), value == null ? null : typeof value === "string" ? el("span", { class: "value", text: value }) : value);
+  const meter = (share, tone) => el("span", { class: "details-meter", "data-tone": tone }, el("span", { style: `width:${Math.max(2, Math.min(100, Math.round(share * 100)))}%` }));
+  let drawing = null;
+  // What the person opened stays open across redraws (every few seconds while shown).
+  let proofsOpen = false;
+  let shown = "";
+  async function draw() {
+    if (root.hidden) return;
+    if (drawing) return drawing;
+    drawing = (async () => {
+      const f = await facts();
+      const view = el("div", { class: "details" });
+      renderSurface(view, SURFACES.AgentsDetailsSurface);
+      // A section with nothing to say is not shown, its heading with it.
+      const fill = (id, ...rows) => {
+        const kept = rows.flat().filter(Boolean);
+        view.querySelector(`[data-surface-id="${id}"]`).replaceChildren(...kept);
+        const head = view.querySelector(`[data-surface-id="${id}-head"]`);
+        if (head) head.hidden = kept.length === 0;
+        view.querySelector(`[data-surface-id="${id}"]`).hidden = kept.length === 0;
+      };
+      const changes = f.changes ?? [];
+      const computer = f.computer ?? null;
+      fill("details-env",
+        row(ICON.laptop, "This tab", engineOf()),
+        f.project ? row(ICON.folder, f.project.name, f.project.where ?? null) : null,
+        row(ICON.spark, f.model ?? "Auto", "Model"),
+        row(ICON.computer, "Linux", computer?.word ?? null, { title: "Debian 13, running in this tab", on: { click: () => onOpen("computer") } }),
+        f.privacy ? row(DETAIL_ICON.lock, f.privacy === "local" ? "On this device" : f.privacy === "private" ? "Private" : "Shared", f.allowed === "network" ? "Can edit, browse" : f.allowed === "write" ? "Can edit" : f.allowed === "read" ? "Read only" : null, { title: "Who sees your chats, and what Q can do without asking" }) : null);
+      // Rows with no heading: today's usage (the budget word, HK-98), the MCP servers, the kernels' checks.
+      const b = f.budget ?? null;
+      const servers = f.connectors ?? [];
+      const kernels = f.kernels ?? [];
+      const checks = kernels.reduce((n, k) => n + (k.vectors ?? 0), 0);
+      const proofs = el("details", { class: "details-proofs", open: proofsOpen, on: { toggle: (event) => { proofsOpen = event.currentTarget.open; } } },
+        el("summary", { class: "aside-row", title: "Every action Q takes is checked against rules proved correct" }, el("span", { class: "name", text: "Safety checks" }), el("span", { class: "chev", "aria-hidden": "true", text: "›" }), el("span", { class: "value", text: `${checks.toLocaleString()} passed` })),
+        kernels.map((k) => row(null, KERNEL_NAMES[k.name] ?? k.name, `${(k.vectors ?? 0).toLocaleString()} passed`, { class: "aside-row sub" })));
+      fill("details-meters",
+        b ? el("div", { class: "aside-row", title: b.limit ? `${tokens(b.spent)} of ${tokens(b.limit)} tokens today` : `${tokens(b.spent)} tokens today` },
+          el("span", { class: "name", text: "Usage" }), el("span", { class: "value", text: b.limit ? `${Math.round((b.spent / b.limit) * 100)}%` : tokens(b.spent) }), b.limit ? meter(b.spent / b.limit, b.spent >= b.limit ? "over" : b.spent / b.limit > 0.8 ? "high" : "ok") : null) : null,
+        row(null, "Connectors", servers.length ? (servers.some((s) => s.grant === "none") ? `${servers.filter((s) => s.grant === "none").length} off` : `${servers.length} on`) : "None", { title: servers.map((s) => `${s.name}: ${s.grant}`).join("\n") || "Add one in Customize" }),
+        proofs);
+      // What Q made, what it changed, what runs.
+      const outputs = changes.filter((c) => c.created || /Surface\.lex\.tex$/.test(c.path));
+      fill("details-outputs", outputs.map((c) => row(/Surface\.lex\.tex$/.test(c.path) ? ICON.preview : ICON.file, c.path.split("/").pop(), null, { title: c.path, on: { click: () => onOpen("changes") } })));
+      const added = changes.reduce((n, c) => n + (c.added ?? 0), 0), removed = changes.reduce((n, c) => n + (c.removed ?? 0), 0);
+      fill("details-changes", changes.length
+        ? el("div", { class: "aside-row" }, glyph(ICON.changes), el("span", { class: "delta name" }, el("span", { class: "add", text: `+${added.toLocaleString()}` }), el("span", { class: "del", text: ` −${removed.toLocaleString()}` })),
+          el("button", { type: "button", class: "details-action", text: "Review", on: { click: () => onOpen("changes") } }))
+        : null);
+      fill("details-tasks",
+        f.working ? row(ICON.spin, f.task ?? "Q is working", f.since ? agesOf(Date.now() - f.since) : null, { class: "aside-row working" }) : null,
+        b && b.running > 0 ? row(DETAIL_ICON.people, `${b.running} helper${b.running === 1 ? "" : "s"}`, null) : null,
+        computer && computer.state !== "asleep" ? row(ICON.computer, "Computer", computer.word, { on: { click: () => onOpen("computer") } }) : null);
+      // Only what changed is drawn again: a row is never swapped out from under the person's pointer for nothing.
+      if (view.innerHTML === shown && root.firstChild) return;
+      shown = view.innerHTML;
+      root.replaceChildren(view);
+    })().finally(() => { drawing = null; });
+    return drawing;
+  }
+  let timer = null;
+  const show = (on) => {
+    root.hidden = !on;
+    clearInterval(timer);
+    timer = on ? setInterval(() => { if (document.visibilityState === "visible") draw().catch(() => {}); }, 3000) : null;
+    if (on) draw().catch(() => {});
+  };
+  return { draw, show, toggle: () => show(root.hidden), isOpen: () => !root.hidden };
 }

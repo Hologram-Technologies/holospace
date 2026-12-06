@@ -13,6 +13,24 @@
 // anything else is an ordinary app, and nothing here runs.
 import { labelOf } from "./store.mjs";
 import { scriptURL } from "./trusted-types.mjs";
+import { RUNNER_SCRIPT, runTask } from "./machine-tasks.mjs";
+import { attach, own } from "./machine-share.mjs";
+import { PACK_REQUESTS } from "./machine-pieces.mjs";
+
+/**
+ * The machine's plan, from the kernels: the agent kernel's pack word (HK-99) and the store's admission word, each asked
+ * every request it can be asked here, once, as the machine starts. The worker decides nothing: it looks its answers up
+ * (it must answer the emulator at once, and the kernels answer asynchronously). Null with no kernels.
+ */
+export const ADMISSION_REQUESTS = Object.freeze(["matches blake3 runtime none", "differs blake3 runtime none"]);
+export async function machinePlan(kernels) {
+  if (!kernels?.pack || !kernels?.admission) return null;
+  const [pack, admission] = await Promise.all([
+    Promise.all(PACK_REQUESTS.map(async (line) => [line, await kernels.pack.decide(line)])),
+    Promise.all(ADMISSION_REQUESTS.map(async (line) => [line, await kernels.admission.decide(line)])),
+  ]);
+  return { pack: Object.fromEntries(pack), admission: Object.fromEntries(admission) };
+}
 
 export const MACHINE_QUESTION = "holospace.machine";
 const ANSWER = /^machine (blake3:[0-9a-f]{64})$/;
@@ -34,7 +52,7 @@ export async function machineOf(opened) {
  * Gives { record, module, wasm, snapshot, fetchMs, checkMs }, or { catalog: [{ id, name, line, machine }] } when
  * the label names a catalog of machines (holospace/machines/1): the caller picks one and fetches it the same way.
  */
-export async function fetchMachine(name, { from, fetchBytes = defaultFetch, byName = true } = {}) {
+export async function fetchMachine(name, { from, fetchBytes = defaultFetch, byName = true, hot = true } = {}) {
   if (!LABEL.test(name ?? "")) refuse("machine.name", `${JSON.stringify(name)} is not the BLAKE3 label of a machine`);
   const started = performance.now();
   const byLabel = async (label, what) => {
@@ -67,7 +85,8 @@ export async function fetchMachine(name, { from, fetchBytes = defaultFetch, byNa
   // By name (holospace/machine/2): the emulator, the manifest and the hot pack now, all at once; the
   // machine fetches the rest as it reaches it (machine-pieces.mjs).
   if (byName && record.named) {
-    const early = [record.named.hot?.index, record.named.hot?.pack, record.named.warm?.index].filter(Boolean);
+    // `hot: false` leaves the hot pack to the worker, which fetches it only for what the browser's store lacks.
+    const early = [record.named.hot?.index, ...(hot ? [record.named.hot?.pack] : []), record.named.warm?.index].filter(Boolean);
     const zipped = { [record.named.hot?.pack]: record.named.hot?.gz };
     // The console's boot, as the machine printed it when it was built (`boot`, up to its login prompt): shown first in
     // a terminal on its console, as a computer's screen shows its boot. Only the bytes its label names; else none.
@@ -167,15 +186,34 @@ export function echoEnd(seen, line) {
  * command lines from it, one at a time. Gives { run(command), output(listener), stop(), loadMs, resumeMs }.
  *   run(command)   resolves to what the machine printed for it, up to its next prompt, at most `maximum`
  *                  bytes (the end is kept), or what it had printed when `timeoutMs` passed
+ *   task(command)  runs it through the shared folder instead (machine-tasks.mjs): { stdout, stderr, exitCode }
+ *   sleep()        puts a machine resumed by name to sleep: its pieces kept by label in the browser, its manifest given
+ * `own`: a manifest a sleep gave, to wake that machine instead of the published one (the record's pieces still serve
+ * what it shares with it). `tasks`: write the task runner into the shared folder at this wake (default yes).
  */
-export async function startMachine(machine, { worker = new URL("./machine-worker.mjs", import.meta.url), maximum = 16384, timeoutMs = 30_000, fetchOut = null, authority = null, blocks = null, compiled = true } = {}) {
+export async function startMachine(machine, { worker = new URL("./machine-worker.mjs", import.meta.url), maximum = 16384, timeoutMs = 30_000, fetchOut = null, authority = null, blocks = null, compiled = true, own: ownManifest = null, tasks = true, keep = true, share = null, kernels = null } = {}) {
+  // `share`: the name every page of this origin gives this machine (machine-share.mjs). A page that finds another page
+  // running it attaches to that one, and gets the same face, answered there; the first to open it owns it.
+  if (share) {
+    const attached = await attach(share, { runTask });
+    if (attached) return attached;
+  }
+  // One dedicated worker. A shared worker crashed the page whenever the machine was put to sleep, in Chromium and
+  // Firefox alike (docs/Q-BOT-PHASE2.md); other pages attach to this one instead.
   const process = new Worker(scriptURL(worker), { type: "module" });
   const moduleUrl = URL.createObjectURL(new Blob([machine.module], { type: "text/javascript" }));
+  // The pages attached to this machine (machine-share.mjs): told what it says, let go of when it ends.
+  let owner = null;
+  let answered = false;
+  const end = () => { owner?.close(); owner = null; process.terminate(); URL.revokeObjectURL(moduleUrl); };
   const waiting = new Map();
   const listeners = new Set();
+  // Told whenever the person types at this machine, on this page or another that runs it.
+  const typedBy = new Set();
   let next = 0;
   // A machine built with its boot kept starts with that boot printed, as it was, then its live output after.
   let printed = machine.boot ? new TextDecoder().decode(machine.boot) : "";
+  let lastCrash = null;
   // Terminals open on the console (terminal()): while there is one, it answers the shell's questions.
   let terminals = 0;
   // Settled once the guest's shell answers (the worker says so when its clock's prompt is back); a machine whose
@@ -184,15 +222,21 @@ export async function startMachine(machine, { worker = new URL("./machine-worker
   const ready = new Promise((resolve) => { settle = resolve; });
   if (!machine.record?.prompt) settle({ answered: false });
   process.onmessage = ({ data }) => {
-    if (data.kind === "ready") { settle({ answered: data.answered }); return; }
+    if (data.kind === "ready") { answered = Boolean(data.answered); settle({ answered: data.answered }); owner?.tell({ type: "ready", answered: data.answered }); return; }
     if (data.kind === "output") {
+      owner?.tell({ type: "output", text: data.text });
       // The shell asks the terminal where its cursor is and waits for the answer; there is no terminal here.
-      if (terminals === 0 && data.text.includes("\u001b[6n")) call("input", { text: "\u001b[1;1R" }).catch(() => {});
+      if (terminals === 0 && data.text.includes("\u001b[6n")) call("input", { text: "\u001b[1;1R", who: "page" }).catch(() => {});
       printed += data.text;
       for (const listener of listeners) listener(data.text);
       return;
     }
     if (data.kind === "halted") { printed += "\n[the machine powered off]\n"; return; }
+    // The emulator failed in its own run: kept, so the page's status and a test can say how.
+    if (data.kind === "crashed") { lastCrash = { error: data.error, stack: data.stack, at: data.at }; printed += `\n[the machine stopped: ${data.error}]\n`; for (const listener of listeners) listener(`\r\n[the machine stopped: ${data.error}]\r\n`); return; }
+    // What another page did on this machine, shown on every view of its console as that page marked it (Q's commands).
+    if (data.kind === "note") { printed += data.text; for (const listener of listeners) listener(data.text); owner?.tell({ type: "note", text: data.text }); return; }
+    if (data.kind === "typed") { for (const f of typedBy) f(); owner?.tell({ type: "typed" }); return; }
     // The guest's network asks the page to fetch a URL it may not (machine-net.mjs): the whole request, through
     // `fetchOut` (the router extension's CORS-free fetch), or not at all; the whole answer goes back, or why not.
     if (data.kind === "fetch-out") {
@@ -207,7 +251,9 @@ export async function startMachine(machine, { worker = new URL("./machine-worker
     }
     const done = waiting.get(data.id);
     waiting.delete(data.id);
-    if (done) data.ok ? done.resolve(data.value) : done.reject(Object.assign(new Error(data.error), { code: data.code }));
+    if (done) data.ok ? done.resolve(data.value) : done.reject(Object.assign(new Error(data.stack ? `${data.error}
+(in the machine's worker, during ${data.kind ?? "a request"})
+${data.stack}` : data.error), { code: data.code }));
   };
   const call = (kind, payload = {}, transfer = []) => new Promise((resolve, reject) => {
     const id = ++next;
@@ -219,7 +265,8 @@ export async function startMachine(machine, { worker = new URL("./machine-worker
   if (machine.manifest) {
     const manifest = machine.manifest.slice().buffer;
     const packs = Object.fromEntries(Object.entries(machine.packs ?? {}).map(([l, b]) => [l, b.slice().buffer]));
-    started = await call("startLazy", { module: moduleUrl, wasm, manifest, packs, named: machine.record.named, from: machine.places ?? machine.from, mirror: machine.record.mirror ?? null, blocks, compiled: compiled ? machine.record.compiled ?? null : null, setClock: Boolean(machine.record.prompt), authority }, [wasm, manifest, ...Object.values(packs)]);
+    const mine = ownManifest ? new Uint8Array(ownManifest).slice().buffer : null;
+    started = await call("startLazy", { module: moduleUrl, wasm, manifest, packs, named: machine.record.named, from: machine.places ?? machine.from, mirror: machine.record.mirror ?? null, blocks, compiled: compiled ? machine.record.compiled ?? null : null, setClock: Boolean(machine.record.prompt), authority, own: mine, runner: tasks && machine.record.prompt ? RUNNER_SCRIPT : null, keep, emulator: machine.record.emulator?.wasm ?? null, plan: await machinePlan(kernels).catch(() => null) }, [wasm, manifest, ...Object.values(packs), ...(mine ? [mine] : [])]);
   } else {
     const snapshot = machine.snapshot.slice().buffer;
     started = await call("start", { module: moduleUrl, wasm, snapshot, arch: machine.record.arch }, [wasm, snapshot]);
@@ -264,21 +311,41 @@ export async function startMachine(machine, { worker = new URL("./machine-worker
   }
   const clip = (text) => { const bytes = enc.encode(text); return bytes.length <= maximum ? text : new TextDecoder().decode(bytes.subarray(bytes.length - maximum)).replace(/^�+/, ""); };
 
+  // This page owns it: other pages of the origin that open it attach here.
+  if (share) owner = await own(share, { call: (kind, payload) => call(kind, payload), recent: () => printed, answered: () => answered, terminals: (d) => { terminals = Math.max(0, terminals + d); } });
+  const folder = Object.freeze({
+    list: (path) => call("wsList", { path }),
+    read: async (path) => { const bytes = await call("wsRead", { path }); return bytes ? new Uint8Array(bytes) : undefined; },
+    write: (path, bytes) => { const copy = new Uint8Array(bytes).slice(); return call("wsWrite", { path, bytes: copy.buffer }, [copy.buffer]); },
+    remove: (path) => call("wsDelete", { path }),
+  });
   return {
     loadMs: started.loadMs,
     resumeMs: started.resumeMs,
     hotBytes: started.hotBytes ?? null,
+    /** Whether the task runner was written at this wake, and how many pieces the browser held when it began. */
+    runner: Boolean(started.runner),
+    stored: started.stored ?? null,
     /** For a machine resumed by name: what has arrived so far, and how. */
     lazyStatus: () => call("lazyStatus"),
+    /** How the emulator failed in its own run, if it did: { error, stack, at }, else null. */
+    crash: () => lastCrash,
     /** Settles with { answered } once the guest's shell answers at its prompt (answered: false if it did not in time). */
     ready,
     /** The machine's shared folder (the guest's /workspace), as machine-workspace.mjs's `guest`. */
-    shared: Object.freeze({
-      list: (path) => call("wsList", { path }),
-      read: async (path) => { const bytes = await call("wsRead", { path }); return bytes ? new Uint8Array(bytes) : undefined; },
-      write: (path, bytes) => { const copy = new Uint8Array(bytes).slice(); return call("wsWrite", { path, bytes: copy.buffer }, [copy.buffer]); },
-      remove: (path) => call("wsDelete", { path }),
-    }),
+    shared: folder,
+    /** `f()` is told each time the person types at the machine, from any page; gives a function that stops it. */
+    onTyped: (f) => { typedBy.add(f); return () => typedBy.delete(f); },
+    /** Keys from an agent: typed at the console, and not taken for the person's. */
+    agentType: (text) => call("input", { text: String(text), who: "agent" }),
+    /** What its console printed lately, as this page has it. */
+    recent: () => printed,
+    /** A line for every page's view of this machine's console, shown and not typed (what Q ran there). */
+    note: (text) => call("note", { text }),
+    /** A command run through the shared folder, with its output and exit code (machine-tasks.mjs runTask's options). */
+    task: (command, options = {}) => (started.runner ? runTask(folder, command, options) : Promise.reject(Object.assign(new Error("this machine runs no tasks: it has no shared folder or no shell"), { code: "machine.tasks" }))),
+    /** To sleep by name: { manifest, pieces, fresh, ms }. The worker is ended after. */
+    sleep: async () => { const slept = await call("sleep"); end(); return { ...slept, manifest: new Uint8Array(slept.manifest) }; },
     run: (command) => (queue = queue.then(() => answer(command), () => answer(command))),
     output: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
     /**
@@ -308,6 +375,8 @@ export async function startMachine(machine, { worker = new URL("./machine-worker
       frame: ({ full = false } = {}) => call("frame", { full }),
       send: (events) => call("inputs", { events }),
     },
-    stop: () => { process.terminate(); URL.revokeObjectURL(moduleUrl); },
+    /** False: this page runs the machine (an attached page's face says true). */
+    attached: false,
+    stop: () => end(),
   };
 }

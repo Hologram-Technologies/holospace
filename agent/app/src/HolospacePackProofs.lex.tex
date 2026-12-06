@@ -1,0 +1,164 @@
+\begin{lexlean}{HolospacePackProofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{HolospacePack}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: packBreaksInv001,
+  parameters: [request : HolospacePack::PackRequest],
+  result: Bool,
+  body: (((((project request lacking) <? 3) && ((project request store) <? 2)) && ((project request lacking) =? (HolospacePack::packLackingNone))) && ((HolospacePack::packJudge request) =? (HolospacePack::packAnswerRanges)))
+}
+
+theorem{
+  name: packInv001Holds,
+  parameters: [request : HolospacePack::PackRequest],
+  statement: ((packBreaksInv001 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospacePack::packAnswerHeld,
+      HolospacePack::packAnswerRanges,
+      HolospacePack::packAnswerWhole,
+      HolospacePack::packJudge,
+      HolospacePack::packLackingMost,
+      HolospacePack::packLackingNone,
+      HolospacePack::packLackingSome,
+      HolospacePack::packRule1,
+      HolospacePack::packRule2,
+      HolospacePack::packRule3,
+      HolospacePack::packStoreKept,
+      HolospacePack::packStoreNone,
+      packBreaksInv001
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: packBreaksInv002,
+  parameters: [request : HolospacePack::PackRequest],
+  result: Bool,
+  body: (((((project request lacking) <? 3) && ((project request store) <? 2)) && ((project request lacking) =? (HolospacePack::packLackingNone))) && ((HolospacePack::packJudge request) =? (HolospacePack::packAnswerWhole)))
+}
+
+theorem{
+  name: packInv002Holds,
+  parameters: [request : HolospacePack::PackRequest],
+  statement: ((packBreaksInv002 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospacePack::packAnswerHeld,
+      HolospacePack::packAnswerRanges,
+      HolospacePack::packAnswerWhole,
+      HolospacePack::packJudge,
+      HolospacePack::packLackingMost,
+      HolospacePack::packLackingNone,
+      HolospacePack::packLackingSome,
+      HolospacePack::packRule1,
+      HolospacePack::packRule2,
+      HolospacePack::packRule3,
+      HolospacePack::packStoreKept,
+      HolospacePack::packStoreNone,
+      packBreaksInv002
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: packBreaksInv003,
+  parameters: [request : HolospacePack::PackRequest],
+  result: Bool,
+  body: (((((project request lacking) <? 3) && ((project request store) <? 2)) && ((project request store) =? (HolospacePack::packStoreNone))) && ((HolospacePack::packJudge request) =? (HolospacePack::packAnswerRanges)))
+}
+
+theorem{
+  name: packInv003Holds,
+  parameters: [request : HolospacePack::PackRequest],
+  statement: ((packBreaksInv003 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospacePack::packAnswerHeld,
+      HolospacePack::packAnswerRanges,
+      HolospacePack::packAnswerWhole,
+      HolospacePack::packJudge,
+      HolospacePack::packLackingMost,
+      HolospacePack::packLackingNone,
+      HolospacePack::packLackingSome,
+      HolospacePack::packRule1,
+      HolospacePack::packRule2,
+      HolospacePack::packRule3,
+      HolospacePack::packStoreKept,
+      HolospacePack::packStoreNone,
+      packBreaksInv003
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: packBreaksInv004,
+  parameters: [request : HolospacePack::PackRequest],
+  result: Bool,
+  body: ((((((project request lacking) <? 3) && ((project request store) <? 2)) && ((project request lacking) =? (HolospacePack::packLackingSome))) && ((project request store) =? (HolospacePack::packStoreKept))) && (not ((HolospacePack::packJudge request) =? (HolospacePack::packAnswerRanges))))
+}
+
+theorem{
+  name: packInv004Holds,
+  parameters: [request : HolospacePack::PackRequest],
+  statement: ((packBreaksInv004 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospacePack::packAnswerHeld,
+      HolospacePack::packAnswerRanges,
+      HolospacePack::packAnswerWhole,
+      HolospacePack::packJudge,
+      HolospacePack::packLackingMost,
+      HolospacePack::packLackingNone,
+      HolospacePack::packLackingSome,
+      HolospacePack::packRule1,
+      HolospacePack::packRule2,
+      HolospacePack::packRule3,
+      HolospacePack::packStoreKept,
+      HolospacePack::packStoreNone,
+      packBreaksInv004
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: packBreaksInv005,
+  parameters: [request : HolospacePack::PackRequest],
+  result: Bool,
+  body: (((((project request lacking) <? 3) && ((project request store) <? 2)) && ((project request lacking) =? (HolospacePack::packLackingMost))) && (not ((HolospacePack::packJudge request) =? (HolospacePack::packAnswerWhole))))
+}
+
+theorem{
+  name: packInv005Holds,
+  parameters: [request : HolospacePack::PackRequest],
+  statement: ((packBreaksInv005 request) = false),
+  proof: linear_arithmetic{
+    definitions: [
+      HolospacePack::packAnswerHeld,
+      HolospacePack::packAnswerRanges,
+      HolospacePack::packAnswerWhole,
+      HolospacePack::packJudge,
+      HolospacePack::packLackingMost,
+      HolospacePack::packLackingNone,
+      HolospacePack::packLackingSome,
+      HolospacePack::packRule1,
+      HolospacePack::packRule2,
+      HolospacePack::packRule3,
+      HolospacePack::packStoreKept,
+      HolospacePack::packStoreNone,
+      packBreaksInv005
+    ]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+\end{semanticmodule}
+\end{lexlean}

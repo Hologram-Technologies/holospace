@@ -421,3 +421,16 @@ export function machineNet({ send, mirror = null, object, fetchOut = null, tls =
   // does not depend on how fast the network was).
   return { frame, stats, get pending() { return inFlight; } };
 }
+
+/**
+ * The page's own way out, browser native: `fetch` with no credentials and no cache, cross-origin as the web allows. A
+ * host that answers browsers (sends CORS headers: npm's registry, GitHub's raw files, PyPI's files, the machine's own
+ * sources) answers the guest; one that does not is refused by the browser, and the guest sees a 502 that says so.
+ * Nothing of the person's goes with it: no cookies, no credentials, the page's origin as any page's. As `fetchOut`.
+ */
+export async function browserFetch(url, { method = "GET", headers = [], body } = {}) {
+  const sent = new Headers();
+  for (const [k, v] of headers) { try { sent.append(k, v); } catch { /* a header a page may not set */ } }
+  const got = await fetch(url, { method, headers: sent, body: body && method !== "GET" && method !== "HEAD" ? body : undefined, credentials: "omit", cache: "no-store", redirect: "follow", mode: "cors" });
+  return { status: got.status, statusText: got.statusText, headers: [...got.headers], body: new Uint8Array(await got.arrayBuffer()), redirected: got.redirected, url: got.url };
+}

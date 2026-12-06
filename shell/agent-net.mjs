@@ -61,7 +61,7 @@ export function withNetTools(tools, { kernels, net, devices = () => [], acts = {
       granted: caller.granted ? "yes" : "no", live: caller.live ? "yes" : "no", signed: caller.signed ? "yes" : "no", bound: caller.bound ? "yes" : "no",
       scoped: caller.scope === "all" || caller.scope?.has?.(c.name) ? "yes" : "no", effect: EFFECT[c.name],
       allowed: ["read", "write", "network"].includes(caller.allowed) ? caller.allowed : "?", offline: tools.session?.offline ? "yes" : "no",
-      tainted: tools.session?.tainted ? "yes" : "no", consent: caller.consent?.has?.(c.id) ? "fresh" : "none",
+      tainted: tools.session?.tainted ? "yes" : "no", consent: caller.consent?.has?.(c.id) ? "fresh" : "none", machine: "no",
     }]));
     const ran = [];
     for (const [i, c] of mine.entries()) {

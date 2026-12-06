@@ -88,11 +88,12 @@
     "hold",
     "budget",
     "account",
-    "arrive"
+    "arrive",
+    "pack"
    ],
-   "blake3": "blake3:7f81659dc2acba8a15d069dc9be2b26fd0d8237199e4bfdc9318a2ece25fc4cf",
-   "sha256": "sha256:dd9bc9effa97c7f4e72e4b13302df6cc0a3af9a01b12f60b21963b5a19de0b67",
-   "vectors": 558,
+   "blake3": "blake3:a55431d90e2f95196307afa8172e9b23cf4f662904e0423188e2d3dbb0f96748",
+   "sha256": "sha256:5c2ccc6febca19972668c11d466bb604ee812f658445a16891c39a2fe4e20eee",
+   "vectors": 576,
    "source": "https://hologram-technologies.github.io/holospace/agent/app.holo"
   },
   {

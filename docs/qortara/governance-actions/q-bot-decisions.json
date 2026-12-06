@@ -73,6 +73,14 @@
   {
    "id": "B15",
    "answer": "The executing session drafts the licence and source notice for the Linux kernel, BusyBox and the distributions' packages before Phase 2 ships. The owner reviews and accepts it."
+  },
+  {
+   "id": "B16",
+   "answer": "The guest's /workspace is Q's computer's own folder, which the IDE shows as its own. A write from the machine never lands in a project's tree: the source word (HK-71) answers it 'outside' (principal machine), a theorem and a planted defect hold that, and a project changes only through Q's branch (LexLean, kept after lexlean_check) or the person's own hand. Nothing is copied into a project by the timer."
+  },
+  {
+   "id": "B17",
+   "answer": "The machines' parts are fetched first from the owner's Storj folder (https://link.storjshare.io/raw/jwzzna5hwljfanr7jjkokbsxelsq/holo-linux/<64 hex>), then the IPFS gateways as before. Provisional ('for now'). Every part is still taken only if its bytes are its BLAKE3 label. Phase 0 saw the first share link answer 403 for every object after about nine minutes; the current link was made with no expiry."
   }
  ],
  "still_open": [
@@ -89,9 +97,9 @@
  "accepted": {
   "by": "humuhumu33",
   "on": "2026-12-05",
-  "decisions": ["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "B13", "B14", "B15"],
+  "decisions": ["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "B13", "B14", "B15", "B16", "B17"],
   "as": "chosen by the agent at the owner's direction",
-  "how": "Shown the fifteen open decisions in a Claude Code session on 2026-12-05, the owner wrote: 'proceed with most optimal solution to below making sure we align with specs in prism and lexlean'. The agent chose each answer and recorded it here. The owner did not state each answer individually."
+  "how": "Shown the fifteen open decisions in a Claude Code session on 2026-12-05, the owner wrote: 'proceed with most optimal solution to below making sure we align with specs in prism and lexlean'. The agent chose each answer and recorded it here. The owner did not state each answer individually. B16 was put to the owner on 2026-12-06 as three options, relayed by another session; the owner wrote 'proceed with optimal answer making sure it aligns with prism and lexlean spec', and the agent chose the second option (a folder of the machine's own), which keeps the source word whole. The owner did not name that option. B17 is the owner's own words on 2026-12-06, relayed by another session: 'lets use my storj bucket for now since its more reliable than IPFS'."
  },
  "verification_note": "Neither the acceptance nor the host's authority was verified by the Qortara runtime. This record is a statement made in a session, not an approval through a governed process."
 }

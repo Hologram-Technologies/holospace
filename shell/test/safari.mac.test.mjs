@@ -128,3 +128,29 @@ test("Safari: the root boots the homepage, the home (Q's window) and its chat lo
     server.close();
   }
 });
+
+// Q's computer keeps its pieces where a worker can read them synchronously (machine-store.mjs): the private file system
+// with synchronous access handles, else IndexedDB. Playwright's WebKit on Windows has neither the file system nor a
+// module shared worker; this says what Safari itself has, printed for the report (docs/Q-BOT-PHASE2.md).
+test("Safari: what a worker of Q's computer has here, the private file system and a module shared worker", { skip, timeout: 300_000 }, async () => {
+  const server = await serve();
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await safari();
+  try {
+    await browser.go(`${url}agents.html`);
+    await browser.run(`window.__storage = null; (async () => {
+      const src = "onmessage = async () => { const out = {}; try { const root = await navigator.storage.getDirectory(); const f = await root.getFileHandle('t', { create: true }); const h = await f.createSyncAccessHandle(); h.write(new Uint8Array(4096), { at: 0 }); out.opfs = 'sync ' + h.getSize(); h.close(); } catch (e) { out.opfs = 'no: ' + e; } out.indexedDB = typeof indexedDB; postMessage(out); };";
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      const worker = await new Promise((ok) => { w.onmessage = (e) => ok(e.data); w.postMessage(0); setTimeout(() => ok({ opfs: "timeout" }), 10000); });
+      let shared = "none";
+      try { const s = new SharedWorker(URL.createObjectURL(new Blob(["onconnect = (e) => e.ports[0].postMessage('ok')"], { type: "text/javascript" })), { type: "module" }); shared = await new Promise((ok) => { s.port.onmessage = (e) => ok(e.data); s.port.start(); setTimeout(() => ok("timeout"), 10000); }); } catch (e) { shared = "no: " + e; }
+      window.__storage = { ...worker, sharedWorker: shared };
+    })();`);
+    const seen = await browser.until("return window.__storage", "the worker's answer");
+    console.log(`SAFARI-STORAGE ${JSON.stringify(seen)}`);
+    assert.equal(seen.indexedDB, "object", "IndexedDB at least, for the machine's pieces");
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

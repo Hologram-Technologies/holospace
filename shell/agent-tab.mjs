@@ -52,7 +52,7 @@ export async function openAgentTab({ open = {}, keep = idbKeep(), fetch = global
   let account = keep ? await keep.get("account").catch(() => null) : null;
   let model = null; // { provider, model, key }: the agent's own, for this page's life
   const caller = { granted: true, live: true, signed: true, bound: true, scope: "all", allowed: "network", consent: new Set() };
-  const decided = async (effect) => (await askAll(kernels, [["tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect, allowed: "network", offline: "no", tainted: "no", consent: "none" }]]))[0];
+  const decided = async (effect) => (await askAll(kernels, [["tool", { granted: "yes", live: "yes", signed: "yes", bound: "yes", scoped: "yes", effect, allowed: "network", offline: "no", tainted: "no", consent: "none", machine: "no" }]]))[0];
   const fail = (error, message) => ({ answer: "ok", result: { error, message } });
 
   /** A holospace of the agent's: its files, kept under a tag as a checkpoint record, opened on a branch of its own. */

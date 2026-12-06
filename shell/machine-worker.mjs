@@ -6,13 +6,24 @@
 // lifecycle kernel. A snapshot it takes is handed to the shell to keep; nothing is kept here.
 import { checkPath } from "./workspace.mjs";
 import { machinePieces } from "./machine-pieces.mjs";
+import { openPieceStore } from "./machine-store.mjs";
+import { RUNNER, RUNNER_START, TASKS } from "./machine-tasks.mjs";
 import { machineNet } from "./machine-net.mjs";
 import { guestTls } from "./machine-tls.mjs";
 import { pemOf } from "./machine-ca.mjs";
 import { labelOf } from "./store.mjs";
+import { openCompiled } from "./machine-compiled.mjs";
 import { nextBand } from "./display-rows.mjs";
 
 const enc = new TextEncoder();
+// The pages this machine answers. As a dedicated worker, its one page; as a shared worker (machine-app.mjs `shared`),
+// every page of the origin that opened it by its name: the home's Computer tab and Q's tools, and the IDE's terminal,
+// drive one machine. What the machine says (its output, that it is ready, that it stopped) is told to all of them.
+const pages = new Set();
+const tell = (message, transfer = []) => { for (const port of pages) { try { port.postMessage(message, port === [...pages][0] ? transfer : []); } catch { /* a page that left */ } } };
+// What the console printed lately, and whether its shell answered: given to a page that joins a running machine.
+let recent = "";
+let readySaid = null;
 const CURSOR_QUERY = "\u001b[6n";
 const refuse = (code, message) => { throw Object.assign(new Error(message), { code }); };
 
@@ -52,6 +63,15 @@ async function byLabelFrom(from, label) {
   }
   throw new Error(`${label}: ${last}`);
 }
+// The browser's pieces by label (machine-store.mjs), opened once for this worker; null where it keeps none.
+let pieceStore;
+const storeOf = async () => (pieceStore === undefined ? (pieceStore = await openPieceStore()) : pieceStore);
+// Whether the page wrote the task runner into the shared folder at this wake (machine-tasks.mjs): started with the clock.
+let runnerWritten = false;
+// Settles once the rest of RAM has streamed in: a sleep waits for it, so it never fetches page by page.
+let streamed = Promise.resolve();
+// The running machine's pieces (machine-pieces.mjs), for a sleep to fetch what the store lacks first.
+let currentPieces = null;
 // Whether the page ends the guest's HTTPS (an authority came with the machine and the TLS module loaded): then, at
 // resume, the guest is told to trust that authority as its clock is set.
 let https = false;
@@ -69,7 +89,9 @@ async function connectNet(mirror, from, authority = null) {
     const fid = ++nextOut;
     outbound.set(fid, { resolve, reject });
     const sent = body?.length ? new Uint8Array(body).slice().buffer : null;
-    self.postMessage({ kind: "fetch-out", fid, url, method, headers, body: sent }, sent ? [sent] : []);
+    // One page answers it: the first that is there (the router extension is a page's).
+    const first = [...pages][0];
+    first?.postMessage({ kind: "fetch-out", fid, url, method, headers, body: sent }, sent ? [sent] : []);
   });
   let tls = null;
   if (authority) {
@@ -122,10 +144,41 @@ async function installCompiled(compiled, from, heat) {
   // What it does not hold (the build trained on one run; a visitor's differs in where it starts
   // pieces) is compiled here, once hot: published and local together ran apk add in half the time.
   if (!heat) machine.enableCompiledBlocks(LOCAL_HEAT);
-  if (!machine.installCompiled(module, index)) throw new Error("the compiled code could not be installed");
+  if (!(await whenFree(() => machine && machine.installCompiled(module, index)))) throw new Error("the compiled code could not be installed");
   compiledStats.compiledAt = Math.round(performance.now() - started);
   compiledStats.compiledBytes = packed.length + packedIndex.length;
 }
+/**
+ * The guest code this browser's earlier sessions compiled (machine-compiled.mjs), kept by label under the emulator's
+ * label: installed after the published module, each function used only once its guest code is found in memory.
+ */
+async function installOwn(emulatorLabel, heat, plan) {
+  const started = performance.now();
+  const store = await openCompiled();
+  const kept = store ? await store.load(emulatorLabel) : [];
+  compiledStats.ownModules = kept.length;
+  if (!kept.length || !machine) return;
+  if (!heat) machine.enableCompiledBlocks(LOCAL_HEAT);
+  let installed = 0;
+  let bytes = 0;
+  for (const { module, index, matches } of kept) {
+    // Bytes read back are admitted as their label by the admission word (the store's own, asked by the page for each
+    // request when the machine started): bytes that are not what was kept are never installed.
+    const admitted = (plan?.admission ?? ADMIT)[`${matches ? "matches" : "differs"} blake3 runtime none`];
+    if (admitted !== "accept") { compiledStats.ownRefused = (compiledStats.ownRefused ?? 0) + 1; continue; }
+    const compiledModule = await WebAssembly.compile(module);
+    if (!machine) return;
+    if (await whenFree(() => machine && machine.installCompiled(compiledModule, index))) installed += 1;
+    bytes += module.length + index.length;
+  }
+  compiledStats.ownInstalled = installed;
+  compiledStats.ownBytes = bytes;
+  compiledStats.ownAt = Math.round(performance.now() - started);
+}
+// The admission word's answers where the page asked none (a page with no kernel): what the word is proved to answer.
+const ADMIT = Object.freeze({ "matches blake3 runtime none": "accept", "differs blake3 runtime none": "reject" });
+// The emulator's label, which the compiled code this session keeps at sleep is filed under.
+let compiledKey = null;
 function pumpNet() {
   if (!net) return;
   for (let frame = machine.egress_outbound(); frame !== undefined; frame = machine.egress_outbound()) net.frame(frame);
@@ -190,14 +243,19 @@ function tellSize() {
 let held = [];
 function setDate() {
   // A machine whose clock is not set here is ready as soon as it runs.
-  if (arch !== "x86_64" || typeof machine?.guestMillis !== "function") { self.postMessage({ kind: "ready", answered: false }); return; }
+  if (arch !== "x86_64" || typeof machine?.guestMillis !== "function") { readySaid = { kind: "ready", answered: false }; tell(readySaid); return; }
   // A long limit, for a guest that is slow to answer (an interpreter in a loaded browser): until then, input waits.
   shellPrompt = true;
   hiding = { text: "", until: performance.now() + 120_000, done: CLOCK_SET };
   // With HTTPS ended here, the guest trusts the holospace's authority in the same breath (machine/debian/net/
   // holospace-trust; a root without it skips it), so nothing typed after can reach a site before it does.
   const trust = https ? "command -v holospace-trust >/dev/null && holospace-trust >/dev/null 2>&1; " : "";
-  machine.feed_input(enc.encode(`date -s @${Math.round(Date.now() / 1000)} >/dev/null; ${trust}echo hs-clock-""set\n`));
+  // The agent's task runner, written into the shared folder at this wake, starts in the same hidden line.
+  const tasks = runnerWritten ? RUNNER_START : "";
+  // UTF-8 for the console's shell and the runner it starts: in the C locale readline reads each byte of a
+  // character as a Meta key, so a typed 日本語 or ✓ became commands and octal escapes. `stty sane`: the serial line
+  // came up -icrnl, so Enter (CR) never ended a line a program read itself (read, head, a Y/n prompt), and ^C did not show.
+  machine.feed_input(enc.encode(`export LANG=C.UTF-8; stty sane 2>/dev/null; date -s @${Math.round(Date.now() / 1000)} >/dev/null; ${trust}${tasks}echo hs-clock-""set\n`));
 }
 const SLICE_MS = 8;
 const QUIET_MS = 400;
@@ -214,9 +272,26 @@ function soon() {
   queued = true;
   beat.port2.postMessage(0);
 }
+// The emulator is not re-entrant. A piece it asks for mid-run is fetched synchronously (machine-pieces.mjs), and
+// Firefox runs other tasks of this worker inside a synchronous request: a page's message, a timer, a promise. Any of
+// them that touched the machine then would call into it while it is busy ("recursive use of an object ... unsafe
+// aliasing in rust"), and the machine was lost. So while the emulator runs, whatever else would touch it waits here,
+// and runs, in order, as soon as the emulator returns.
+let inEmulator = 0;
+// How the emulator failed in its own run, if it did (pump): the page is told, and lazyStatus says so after.
+let crashed = null;
+const waiting = [];
+const whenFree = (f) => (inEmulator ? new Promise((done, fail) => waiting.push(() => { try { done(f()); } catch (error) { fail(error); } })) : f());
+// Every call into the machine goes through the gate: the machine is held behind a guard whose every method runs
+// inside(), however it is reached (a handler, a timer, a promise). The gate's count nests, so a call within a call is
+// fine; only a call from outside, while one is on the stack, waits.
+const guard = (m) => new Proxy(m, { get(target, key) { const v = target[key]; return typeof v === "function" ? (...args) => inside(() => v.apply(target, args)) : v; } });
+const inside = (f) => { inEmulator++; try { return f(); } finally { inEmulator--; if (!inEmulator && waiting.length) for (const next of waiting.splice(0)) next(); } };
 function pump() {
   timer = null;
   if (!machine) return;
+  // A slice asked for while the emulator runs (Firefox fires this worker's timers inside a synchronous fetch): later.
+  if (inEmulator) { timer = setTimeout(pump, 1); return; }
   // Idle, ahead of the page's clock, and nothing calls for it: rest until the page's clock gets there.
   // A guest with work runs at full speed, whatever its clock says.
   const early = !wasIdle || performance.now() < busyUntil ? 0 : ahead();
@@ -225,7 +300,16 @@ function pump() {
   const started = performance.now();
   // 0: the budget was spent, the guest has work; 1: it went idle; 2: it halted.
   const idleAware = typeof machine.runUntilIdle === "function";
-  const state = idleAware ? machine.runUntilIdle(budget) : machine.run(budget) ? 2 : 0;
+  let state;
+  try {
+    state = inside(() => (idleAware ? machine.runUntilIdle(budget) : machine.run(budget) ? 2 : 0));
+  } catch (error) {
+    // The emulator failed in its own run (a panic leaves it unusable): said to the page with its stack, never silent.
+    crashed = { error: String(error?.message ?? error), stack: String(error?.stack ?? "").slice(0, 3000), at: Math.round(performance.now()) };
+    tell({ kind: "crashed", ...crashed });
+    machine = null;
+    return;
+  }
   const halted = state === 2;
   wasIdle = state === 1;
   pumpNet();
@@ -257,7 +341,7 @@ function pump() {
     if (set || performance.now() > hiding.until) {
       text = set ? hiding.text.slice(set.index + set[0].length) : hiding.text;
       // The clock's prompt back: the guest's shell answers, the first moment a person could type to it.
-      if (hiding.done === CLOCK_SET) self.postMessage({ kind: "ready", answered: Boolean(set) });
+      if (hiding.done === CLOCK_SET) { readySaid = { kind: "ready", answered: Boolean(set) }; tell(readySaid); }
       hiding = null;
       // A size asked for meanwhile is told before what was typed: it is one more hidden line.
       tellSize();
@@ -265,10 +349,14 @@ function pump() {
     }
   }
   if (text) {
-    self.postMessage({ kind: "output", text });
+    recent = (recent + text).slice(-65_536);
+    tell({ kind: "output", text });
     busyUntil = performance.now() + QUIET_MS;
+    lastOutAt = performance.now();
+    atLineEnd = text.endsWith("\n");
+    if (notes.length) flushNotes();
   }
-  if (halted) return self.postMessage({ kind: "halted", missing: machine.missingPage?.() });
+  if (halted) return tell({ kind: "halted", missing: machine.missingPage?.() });
   // Behind the page's clock and catching up: the next idle slice at once.
   const catching = state === 1 && ahead() < 0 && (machine.guestMillis?.() ?? 0) > guestBefore;
   if (idleAware ? state === 0 || catching : performance.now() < busyUntil) soon();
@@ -279,7 +367,7 @@ function stop() {
   timer = null;
 }
 function run(snapshot) {
-  machine = arch === "x86_64" ? emulator.X64Workspace.resume(snapshot) : emulator.Workspace.resume_devcontainer(snapshot);
+  machine = guard(inside(() => (arch === "x86_64" ? emulator.X64Workspace.resume(snapshot) : emulator.Workspace.resume_devcontainer(snapshot))));
   // A resumed x86-64 machine hands back its whole console, from the first line of its boot. What was
   // printed before the suspend is not printed again: the page shows the prompt the machine waits at.
   if (arch === "x86_64") machine.terminal_delta();
@@ -304,24 +392,57 @@ const handlers = {
    * the hot pack before it runs; the rest of its RAM is pushed in as it arrives, and anything reached
    * before then is fetched on the spot. Every piece is checked against its name by the emulator.
    */
-  async startLazy({ module, wasm, manifest, packs, named, from, mirror = null, blocks = null, compiled = null, setClock = true, authority = null }) {
+  async startLazy({ module, wasm, manifest, packs, named, from, mirror = null, blocks = null, compiled = null, setClock = true, authority = null, own = null, runner = null, keep = true, emulator: emulatorLabel = null, plan = null }) {
     if (machine) refuse("machine.running", "the machine is already running");
+    compiledKey = keep ? emulatorLabel : null;
     const started = performance.now();
-    const pieces = machinePieces(named, from, packs);
+    const store = keep ? await storeOf() : null;
+    // A hot pack published gzipped, fetched here only when the store lacks some of it: unpacked and held to its label.
+    const unpack = async (packed) => {
+      const bytes = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+      if (labelOf(bytes) !== named.hot.pack) refuse("machine.altered", "the hot pack, unpacked, is not the one the record names");
+      return bytes;
+    };
+    const pieces = machinePieces(named, from, packs, { store, unpack, plan });
+    currentPieces = pieces;
+    // The hot pack's fetch overlaps the emulator's load; a failure is the hot() below's to report.
+    pieces.begin().catch(() => {});
     await load(module, wasm);
     if (typeof emulator.X64Workspace?.resumeLazy !== "function") refuse("machine.emulator", "this emulator cannot resume a machine by name");
     arch = "x86_64";
     const loaded = performance.now();
-    machine = emulator.X64Workspace.resumeLazy(new Uint8Array(manifest), (label) => pieces.piece(label), (_index, label) => pieces.piece(label));
-    pieces.learn(machine.names());
+    const ask = (label) => pieces.piece(label);
+    if (own) {
+      // A machine woken from its own sleep: its manifest is the person's, its pieces mostly the published machine's.
+      // Where each of those is published comes from the published manifest's own list of names, read and let go.
+      const published = emulator.X64Workspace.resumeLazy(new Uint8Array(manifest), () => undefined, () => undefined);
+      const names = published.names();
+      published.free();
+      machine = guard(inside(() => emulator.X64Workspace.resumeLazy(new Uint8Array(own), ask, (_index, label) => ask(label))));
+      pieces.learn(machine.names());
+      pieces.placeBy(names);
+    } else {
+      machine = guard(inside(() => emulator.X64Workspace.resumeLazy(new Uint8Array(manifest), ask, (_index, label) => ask(label))));
+      pieces.learn(machine.names());
+    }
+    // The agent's task runner (machine-tasks.mjs), into the shared folder before the clock's line starts it.
+    runnerWritten = false;
+    if (runner && typeof machine.ws_write_path === "function") {
+      try { machine.ws_mkdir_path(TASKS); machine.ws_write_path(RUNNER, enc.encode(runner)); runnerWritten = true; } catch { /* a machine with no shared folder runs no tasks */ }
+    }
     await connectNet(mirror, from, authority);
     // Compiled code by page (#167), when asked: a page of guest code run `blocks` times becomes WebAssembly.
     if (blocks) machine.enableCompiledBlocks?.(blocks);
     // The machine's own compiled code, published with it: installed once it is here, the machine running meanwhile.
-    if (compiled && typeof machine.installCompiled === "function") {
-      installCompiled(compiled, from, blocks).catch((error) => { compiledStats.compiledError = String(error?.message ?? error); });
+    const published = compiled && typeof machine.installCompiled === "function"
+      ? installCompiled(compiled, from, blocks).catch((error) => { compiledStats.compiledError = String(error?.message ?? error); })
+      : Promise.resolve();
+    // Then what this browser compiled before, kept by label: the person's own hot code, WebAssembly at once.
+    if (compiledKey && typeof machine.installCompiled === "function") {
+      published.then(() => installOwn(compiledKey, blocks, plan)).catch((error) => { compiledStats.ownError = String(error?.message ?? error); });
     }
     const hotPages = await pieces.hot();
+    await pieces.preload();
     for (const label of hotPages) for (const index of pieces.pagesOf(label)) machine.providePage(index, pieces.haveOf(label));
     const ready = performance.now();
     machine.terminal_delta();
@@ -334,15 +455,15 @@ const handlers = {
     soon();
     // The rest of RAM, in the background, a pack at a time, the machine running between.
     lazyStats = pieces.stats;
-    pieces.stream((index, bytes) => machine && machine.providePage(index, bytes), () => new Promise((done) => setTimeout(done, 0)))
+    streamed = pieces.stream((index, bytes) => whenFree(() => machine && machine.providePage(index, bytes)), () => new Promise((done) => setTimeout(done, 0)))
       .then(() => { lazyStats.streamedAt = Math.round(performance.now() - started); })
       .catch((error) => { lazyStats.streamError = String(error?.message ?? error); });
-    return { loadMs: Math.round(loaded - started), resumeMs: Math.round(ready - loaded), hotBytes: pieces.stats.hotBytes, hotPages: hotPages.length };
+    return { loadMs: Math.round(loaded - started), resumeMs: Math.round(ready - loaded), hotBytes: pieces.stats.hotBytes, hotPages: hotPages.length, stored: store ? store.count : null, runner: runnerWritten };
   },
   /** How a machine resumed by name is getting on: what arrived, how, and what is still absent. */
   lazyStatus() {
     const blocks = machine?.blockStats ? JSON.parse(machine.blockStats()) : null;
-    return { ...(lazyStats ?? {}), ...compiledStats, absent: machine?.absentPages?.() ?? null, net: net ? { ...net.stats, https, ...(tlsError ? { tlsError } : {}) } : null, blocks, run: { ...runStats, ms: Math.round(runStats.ms), insns: machine?.insns?.() ?? null } };
+    return { ...(lazyStats ?? {}), ...compiledStats, ...(crashed ? { crashed } : {}), store: pieceStore ? { backing: pieceStore.backing, pieces: pieceStore.count, ...pieceStore.stats } : null, absent: machine?.absentPages?.() ?? null, net: net ? { ...net.stats, https, ...(tlsError ? { tlsError } : {}) } : null, blocks, run: { ...runStats, ms: Math.round(runStats.ms), insns: machine?.insns?.() ?? null } };
   },
   /** The page's answer to a fetch out: { status, statusText, headers, body, url, redirected }, or null, or { error }. */
   fetchedOut({ fid, answer }) {
@@ -379,15 +500,18 @@ const handlers = {
     const disk = image.assemble_bootable(diskBytes);
     image.free();
     const assembled = performance.now();
-    machine = emulator.Workspace.boot_devcontainer(new Uint8Array(kernel), disk);
+    machine = guard(inside(() => emulator.Workspace.boot_devcontainer(new Uint8Array(kernel), disk)));
     decoder = new TextDecoder();
     toBash = "";
     busyUntil = performance.now() + QUIET_MS;
     soon();
     return { loadMs: Math.round(loaded - started), assembleMs: Math.round(assembled - loaded), bootMs: Math.round(performance.now() - assembled) };
   },
-  input({ text }) {
+  input({ text, who = "person" }) {
     if (!machine) refuse("machine.not-running", "the machine is not running");
+    // Every page is told the person typed: the hold word, which a page keeps, gives them the machine wherever they typed.
+    // A terminal's own answers (where its cursor is, its focus) are not the person typing.
+    if (who === "person" && text && !/^(?:\u001b\[\d+;\d+R|\u001b\[[IO])+$/.test(text)) tell({ kind: "typed" });
     if (hiding !== null) held.push(enc.encode(text));
     else machine.feed_input(enc.encode(text));
     if (text) lineOpen = !/[\r\n]$/.test(text);
@@ -447,6 +571,49 @@ const handlers = {
     busyUntil = performance.now() + QUIET_MS;
     soon();
     return true;
+  },
+  /**
+   * Put the machine to sleep by name: its state as a manifest, every piece of RAM and disk kept in the browser's store
+   * by its label (only the ones it does not hold already are written), the machine then let go. Gives the manifest,
+   * which names everything, for the page to keep; waking it is startLazy with `own` set to it.
+   */
+  async sleep() {
+    if (!machine) refuse("machine.not-running", "the machine is not running");
+    const store = await storeOf();
+    if (!store) refuse("machine.store", "this browser gives the machine no store for its pieces, so it cannot sleep by name");
+    // All of RAM first, streamed as it was going to be: fetching what is left page by page would take far longer.
+    await streamed;
+    const fetchedAt = performance.now();
+    const prefetched = currentPieces ? await currentPieces.prefetchDisk() : { packs: 0 };
+    const prefetchMs = Math.round(performance.now() - fetchedAt);
+    stop();
+    const started = performance.now();
+    let total = 0;
+    let fresh = 0;
+    let manifest;
+    if (typeof machine.suspendNamedTo === "function") {
+      manifest = inside(() => machine.suspendNamedTo((label, bytes) => { total++; if (store.put(String(label), bytes)) fresh++; }));
+    } else {
+      const [m, labels, pieces] = inside(() => machine.suspendNamed());
+      manifest = m;
+      for (let i = 0; i < labels.length; i++) { total++; if (store.put(String(labels[i]), pieces[i])) fresh++; }
+    }
+    await store.flush();
+    // What this session compiled, kept by label for the next wake (machine-compiled.mjs).
+    let compiledKept = null;
+    if (compiledKey && typeof machine.compiledModule === "function") {
+      try {
+        const made = machine.compiledModule();
+        const kept = made ? await (await openCompiled())?.keep(compiledKey, made[0], made[1]) : null;
+        compiledKept = kept ? { modules: kept.length, bytes: made[0].length + made[1].length } : null;
+      } catch (error) { compiledKept = { error: String(error?.message ?? error) }; }
+    }
+    machine.free();
+    machine = null;
+    net = null;
+    const bytes = new Uint8Array(manifest).slice();
+    currentPieces = null;
+    return { manifest: bytes.buffer, pieces: total, fresh, ms: Math.round(performance.now() - started), prefetchMs, prefetchedPacks: prefetched.packs, compiledKept, transfer: [bytes.buffer] };
   },
   /** Take the machine's whole state, stop it, and hand the bytes to the shell to keep. */
   suspend() {
@@ -519,7 +686,9 @@ const handlers = {
 // shell's worker (start, suspend, resume, terminate). Snapshots travel on that port, worker to worker,
 // so the page's own thread never holds one.
 function serve(target) {
-  return async ({ data }) => {
+  const handle = async ({ data }) => {
+    // A request that arrives while the emulator runs (Firefox, inside a synchronous fetch) waits for it to return.
+    if (inEmulator) { waiting.push(() => handle({ data })); return; }
     const { id, kind } = data;
     try {
       if (kind === "connect") {
@@ -533,8 +702,31 @@ function serve(target) {
       if (value?.transfer) delete value.transfer;
       target.postMessage({ id, ok: true, value }, transfer);
     } catch (error) {
-      target.postMessage({ id, ok: false, error: error?.message ?? String(error), code: error?.code });
+      // The worker's own stack goes with it: what failed in here is otherwise invisible to the page.
+      target.postMessage({ id, ok: false, error: error?.message ?? String(error), code: error?.code, kind, stack: String(error?.stack ?? "").slice(0, 3000) });
     }
   };
+  return handle;
 }
+/**
+ * A note from one page for every page's view of the console (what Q ran, marked as Q's): shown, never typed. It waits
+ * for the console to be at a line's end, or quiet for NOTE_QUIET_MS: shown mid-line, it would split what the guest was
+ * printing (its prompt, half drawn) around Q's line.
+ */
+const NOTE_QUIET_MS = 150;
+const notes = [];
+let lastOutAt = 0;
+let atLineEnd = true;
+let noteTimer = null;
+function flushNotes() {
+  if (noteTimer !== null) { clearTimeout(noteTimer); noteTimer = null; }
+  if (!notes.length) return;
+  const quiet = performance.now() - lastOutAt;
+  if (!atLineEnd && quiet < NOTE_QUIET_MS) { noteTimer = setTimeout(flushNotes, NOTE_QUIET_MS - quiet + 1); return; }
+  for (const text of notes.splice(0)) tell({ kind: "note", text });
+  atLineEnd = true;
+}
+handlers.note = ({ text }) => { notes.push(String(text)); flushNotes(); return true; };
+
+pages.add(self);
 self.onmessage = serve(self);

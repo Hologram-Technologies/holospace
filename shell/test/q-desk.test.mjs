@@ -337,7 +337,7 @@ test("the desk's words are the model's: read in the writer's form, each key once
   assert.ok(isDesk(text));
   const words = readDesk(text);
   assert.deepEqual(Object.fromEntries(words.map((w) => [w.key, w.text])), { ...DESK });
-  assert.equal(words.filter((w) => w.refusal).length, 11);
+  assert.equal(words.filter((w) => w.refusal).length, 12, "the roster's six, the hold word's two, the budget's three and the source word's outside (B16)");
   assert.throws(() => readDesk(text.replace("refusal := 0}) (cons", "refusal := 2}) (cons")), (e) => e.code === "desk.form");
   assert.equal(sayWith(DESK, "step.write_file", { what: "app/src/App.lex.tex" }), "Editing app/src/App.lex.tex");
   assert.equal(sayWith(DESK, "agents.delete.ask", { name: "Ada" }).startsWith("Delete Ada?"), true);
