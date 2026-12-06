@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' blob: https: https://registry.uor.foundation https://prism-unsplash.trinity-03d.workers.dev https://ntfy.sh http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*; frame-src 'self' https://uor-foundation.github.io https://www.youtube-nocookie.com https://w.soundcloud.com http://localhost:* http://*.localhost:* http://127.0.0.1:* http://127.0.0.2:*; worker-src 'self' blob:; form-action 'self'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types holospace prism-frame prism-panels">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' blob: https: https://registry.uor.foundation https://prism-unsplash.trinity-03d.workers.dev https://relay.gethologram.ai http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*; frame-src 'self' https://uor-foundation.github.io https://www.youtube-nocookie.com https://w.soundcloud.com http://localhost:* http://*.localhost:* http://127.0.0.1:* http://127.0.0.2:*; worker-src 'self' blob:; form-action 'self'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types holospace prism-frame prism-panels">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -257,7 +257,7 @@
     <p id="relay-now"></p>
     <form id="relay-form">
       <label for="relay-url">Relay</label>
-      <input id="relay-url" type="url" placeholder="https://ntfy.sh" spellcheck="false" autocomplete="off">
+      <input id="relay-url" type="url" placeholder="https://relay.gethologram.ai" spellcheck="false" autocomplete="off">
       <button id="relay-use" type="submit">Use</button>
       <button id="relay-default" type="button">Default</button>
       <button id="relay-off" type="button">Turn off</button>

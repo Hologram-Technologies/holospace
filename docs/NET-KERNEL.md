@@ -14,9 +14,9 @@ Given by the owner in the session that built this, recorded as stated, not throu
 |---|---|
 | Q1 | A STUN server is used only when a path on the same network did not open, with a line saying so. |
 | Q3 | The words live in a new on-demand kernel, `net/`. |
-| Q4 | ntfy.sh stays the default meeting point. |
+| Q4 | ntfy.sh stays the default meeting point. Superseded 2026-12-06, below. |
 
-Not decided, and chosen here so the work could proceed: which STUN server. `relay.mjs` names `stun:stun.cloudflare.com:3478` as `STUN_DEFAULT`. It is one constant; the owner may name another or none.
+2026-12-06, the owner, in a Claude Code session ("Host our own relay", aiming at "100% vendor free"), recorded as stated, not through the Qortara runtime: Hologram hosts its own relay and STUN server, `relay.gethologram.ai` (`deploy/relay`: open-source ntfy, coturn STUN-only, Caddy). `PRISM_RELAY`, `RELAY_DEFAULT` and `STUN_DEFAULT` name it; `index.html` and `space.html` admit it in place of `https://ntfy.sh`. A person who chose ntfy.sh by hand must choose again, since the page policy no longer admits it.
 
 ## What is proved
 

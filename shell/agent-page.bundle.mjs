@@ -18548,7 +18548,7 @@ function netKernel(kernels) {
 
 // relay.mjs
 init_store();
-var STUN_DEFAULT = Object.freeze([Object.freeze({ urls: "stun:stun.cloudflare.com:3478" })]);
+var STUN_DEFAULT = Object.freeze([Object.freeze({ urls: "stun:relay.gethologram.ai:3478" })]);
 var RELAY_LOOPBACK = Object.freeze(["http://127.0.0.1:*", "ws://127.0.0.1:*", "http://localhost:*", "ws://localhost:*"]);
 var stunOf = (setting) => setting?.stun === false ? [] : setting?.ice?.length > 0 ? [...setting.ice] : [...STUN_DEFAULT];
 export {

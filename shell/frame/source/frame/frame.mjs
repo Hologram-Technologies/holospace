@@ -381,7 +381,7 @@ const starMark = '<svg class="star" viewBox="0 0 16 16" width="12" height="12" a
 // module holds this origin's device and makes the id and its session, in the visitor's
 // browser. Devices of one id meet on stitch's relay, which the page build
 // reads from here into the page's connect-src (its https address; it is listened to by server-sent events).
-export const PRISM_RELAY = "https://ntfy.sh";
+export const PRISM_RELAY = "https://relay.gethologram.ai";
 const SESSION_DAYS = 7;
 const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 // The session, in this app's IndexedDB: the browser key cannot be read out

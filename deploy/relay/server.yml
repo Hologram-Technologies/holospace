@@ -1,0 +1,28 @@
+# ntfy as Hologram's relay: publish, poll (?poll=1&since=), server-sent events and /v1/health, which is all stitch's
+# relay bus and account.mjs ask of it. Everything else ntfy can do is off.
+base-url: "https://relay.gethologram.ai"
+listen-http: ":80"
+behind-proxy: true
+
+# Retained messages: a link offer lives five minutes, a device's sync and the id's public log are read by devices that
+# come back later. Twelve hours matches ntfy.sh, the relay this one replaces, so nothing that worked there stops here.
+cache-file: "/var/cache/ntfy/cache.db"
+cache-duration: "12h"
+
+# No accounts, no web app, no attachments, no push gateways, no email or calls: a topic bus and nothing more.
+web-root: disable
+enable-signup: false
+enable-login: false
+enable-reservations: false
+attachment-cache-dir: ""
+upstream-base-url: ""
+
+# Abuse limits per visitor (by address, which Caddy forwards). Prism ID messages are small and few.
+visitor-request-limit-burst: 120
+visitor-request-limit-replenish: "5s"
+visitor-message-daily-limit: 5000
+visitor-subscription-limit: 60
+# Stitch frames every message at 4096 bytes on the wire (Stitch.Relay.Limits.wireBytes), ntfy's own message limit;
+# with attachments off, anything larger is refused rather than stored.
+
+log-level: warn

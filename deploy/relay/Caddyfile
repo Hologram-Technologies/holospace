@@ -1,0 +1,15 @@
+# TLS for the relay, certificate by ACME, renewed by Caddy. Server-sent events stream, so responses are not buffered.
+relay.gethologram.ai {
+	encode zstd gzip
+	reverse_proxy ntfy:80 {
+		flush_interval -1
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		Referrer-Policy "no-referrer"
+	}
+	log {
+		output discard
+	}
+}

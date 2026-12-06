@@ -4,7 +4,7 @@
 // Prism ID speaks it: it carries the id's sealed sync messages, link answers, its public log, and what a page sends on
 // the id's sealed channel (frame.appChannel), including the signalling for a direct path between the id's devices
 // (device-sync.mjs). It never sees plaintext or keys. The person may keep the default (the frame's PRISM_RELAY,
-// ntfy.sh), name another relay that speaks the same protocol, or turn relaying off: the id then stays on this device
+// relay.gethologram.ai: Hologram's own open-source ntfy, deploy/relay, so no third party carries it), name another relay that speaks the same protocol, or turn relaying off: the id then stays on this device
 // and its tabs, and nothing goes to any relay.
 //
 // The choice is kept in this browser's holospace store (a JSON blob, tagged holospace/settings:relay) and sent
@@ -15,11 +15,12 @@
 import { labelOf } from "./store.mjs";
 
 /** The frame's PRISM_RELAY: the relay used until the person chooses another (test/relay.test.mjs holds them equal). */
-export const RELAY_DEFAULT = "https://ntfy.sh";
+export const RELAY_DEFAULT = "https://relay.gethologram.ai";
 // The STUN server tried only when a path on the same machine or network did not open (device-sync.mjs, the carry
 // word, HK-84): it learns the two devices' public addresses and nothing else. Used when the setting names no server
-// of its own; a setting may name others, or the person may turn it off (`stun: false`).
-export const STUN_DEFAULT = Object.freeze([Object.freeze({ urls: "stun:stun.cloudflare.com:3478" })]);
+// of its own; a setting may name others, or the person may turn it off (`stun: false`). The default is Hologram's own
+// (coturn, STUN only, on the relay's host), so no third party learns which devices meet.
+export const STUN_DEFAULT = Object.freeze([Object.freeze({ urls: "stun:relay.gethologram.ai:3478" })]);
 export const RELAY_SETTING = "holospace/relay-setting/1";
 export const SETTINGS = "holospace/settings";
 const TAG = "relay";
