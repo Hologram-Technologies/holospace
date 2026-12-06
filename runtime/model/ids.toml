@@ -78,8 +78,8 @@ theorems = ["HolospaceInstallProofs.installInv001Holds", "HolospaceInstallProofs
 id = "HK-40"
 level = "build"
 suite = "holospace"
-statement = "An install replaces a package only by its WebAssembly build, only esbuild or rollup, and only when asked for by a version range"
-theorems = ["HolospaceSubstituteProofs.substituteInv001Holds", "HolospaceSubstituteProofs.substituteInv002Holds", "HolospaceSubstituteProofs.substituteInv003Holds", "HolospaceSubstituteProofs.substituteInv004Holds"]
+statement = "An install replaces a package only by its WebAssembly build, only esbuild or rollup; adds only beside next its compiler's WebAssembly build; leaves out only Next.js's native compiler packages; and does any of these only when asked for by a version range"
+theorems = ["HolospaceSubstituteProofs.substituteInv001Holds", "HolospaceSubstituteProofs.substituteInv002Holds", "HolospaceSubstituteProofs.substituteInv003Holds", "HolospaceSubstituteProofs.substituteInv004Holds", "HolospaceSubstituteProofs.substituteInv005Holds", "HolospaceSubstituteProofs.substituteInv006Holds", "HolospaceSubstituteProofs.substituteInv007Holds", "HolospaceSubstituteProofs.substituteInv008Holds", "HolospaceSubstituteProofs.substituteInv009Holds", "HolospaceSubstituteProofs.substituteInv010Holds"]
 
 [[id]]
 id = "HK-984"

@@ -47,6 +47,9 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
           "parent.js": { file: { contents: `const { execFile } = require("child_process"); execFile("node", ["kid.js", "hi"], (e, out) => console.log("parent got", out.trim(), require("fs").readFileSync("kid.txt", "utf8")));` } },
           "kid.js": { file: { contents: `require("fs").writeFileSync("kid.txt", "from the kid"); console.log("kid says", process.argv[2]);` } },
           "threads.js": { file: { contents: `const { Worker } = require("worker_threads"); const w = new Worker("const { parentPort, workerData } = require('worker_threads'); parentPort.postMessage(workerData * 2);", { eval: true, workerData: 21 }); w.on("message", (m) => console.log("from a worker", m)); w.on("exit", (c) => console.log("worker exit", c));` } },
+          // A package that finds itself in a worker listens for messages (prismjs, under Astro, JSON.parses them): it must
+          // never be handed the runtime's own, which a child process's output brings in.
+          "shy.js": { file: { contents: `let handed = 0; if (typeof WorkerGlobalScope !== "undefined" && typeof addEventListener === "function") addEventListener("message", () => { handed += 1; }); require("child_process").execFile("node", ["kid.js", "again"], (e, out) => console.log("shy got", out.trim(), "handed", handed));` } },
         });
         const run = async (args) => { const p = await c.spawn("node", args); let text = ""; await p.output.pipeTo(new WritableStream({ write(d) { text += d; } })); return [await p.exit, text]; };
         const started = performance.now();
@@ -54,6 +57,7 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
         const first = performance.now() - started;
         const esm = await run(["main.mjs"]);
         const family = await run(["parent.js"]);
+        const shy = await run(["shy.js"]);
         const threads = await run(["threads.js"]);
         const made = await c.fs.readFile("made.txt", "utf-8");
         // The network: a server started by npm start, announced, reached by the page and by another process.
@@ -81,7 +85,7 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
         });
         const piped = await run(["parent.mjs"]);
         c.teardown();
-        return { cjs, esm, family, threads, made, first, network, piped };
+        return { cjs, esm, family, shy, threads, made, first, network, piped };
       });
       t.diagnostic(`${name}: first node run ${Math.round(out.first)} ms (the runtime kernel opened on the way)`);
       assert.deepEqual(out.cjs, [0, "a/b STREAM\r\n"]);
@@ -89,6 +93,7 @@ for (const name of (process.env.BROWSERS ?? "chromium,firefox,webkit").split(","
       assert.equal(out.made, "by node");
       assert.deepEqual(out.threads, [0, "from a worker 42\r\nworker exit 0\r\n"], "a worker_threads Worker in a Web Worker of its own");
       assert.deepEqual(out.family, [0, "parent got kid says hi from the kid\r\n"], "a child process in a worker of its own; the parent reads what it wrote");
+      assert.deepEqual(out.shy, [0, "shy got kid says again handed 0\r\n"], "a program's message listener is never handed the runtime's messages");
       assert.deepEqual(out.network, { announced: [3000, "http://localhost:3000"], fetched: "served GET /from-page", client: [0, "200 served GET /from-node\r\n"], stopped: 143, jsh: [0, "late\r\nA B\r\n"] });
       assert.deepEqual(out.piped, [0, '{"code":0,"whole":true}\r\n'], "a child's stdin, written before it started, arrives whole");
       assert.deepEqual(errors, []);

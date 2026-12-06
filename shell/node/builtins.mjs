@@ -19,6 +19,7 @@ import { diagnosticsChannelModule, dnsModule, http2Module, inspectorModule, perf
 import { workerThreadsModule } from "./worker-threads.mjs";
 import { md5Hex, sha512Hex } from "./digests.mjs";
 import { cpSync, cryptoExtras, parseArgs } from "./extras.mjs";
+import { bind as bindContext, current as currentContext, enter as enterContext, leave as leaveContext, whenSettled } from "./async-context.mjs";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -418,20 +419,85 @@ function osModule() {
     cpus: () => [{ model: "Holospace", speed: 0, times: { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 } }], availableParallelism: () => 1,
     totalmem: () => 2 ** 32, freemem: () => 2 ** 31, uptime: () => Math.floor(performance.now() / 1000), loadavg: () => [0, 0, 0],
     networkInterfaces: () => ({}), userInfo: () => ({ uid: 1000, gid: 1000, username: "holospace", homedir: globalThis.process?.env?.HOME ?? "/home", shell: "/bin/jsh" }),
-    constants: { signals: { SIGINT: 2, SIGTERM: 15, SIGKILL: 9 }, errno: {} },
+    constants: { signals: { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGUSR1: 10, SIGUSR2: 12, SIGPIPE: 13, SIGALRM: 14, SIGTERM: 15 }, errno: { EPERM: 1, ENOENT: 2, EINTR: 4, EIO: 5, EBADF: 9, EAGAIN: 11, ENOMEM: 12, EACCES: 13, EEXIST: 17, ENOTDIR: 20, EISDIR: 21, EINVAL: 22, EMFILE: 24, ENOSPC: 28, EPIPE: 32, ENOTEMPTY: 39, EADDRINUSE: 98, ECONNRESET: 104, ETIMEDOUT: 110, ECONNREFUSED: 111 } },
   };
 }
 function ttyModule() { return { isatty: () => false, ReadStream: class ReadStream {}, WriteStream: class WriteStream {} }; }
 
 // ---- url ----
+// The legacy url.parse, as Node's: no validation, every part kept as written but the protocol and host lowercased;
+// a relative URL (a request's url) is its path, search and hash; with parseQueryString, query is an object ({} when
+// there is no search, as Node gives it).
+const SLASHED = new Set(["http:", "https:", "ftp:", "gopher:", "file:", "ws:", "wss:"]);
+function Url() { Object.assign(this, { protocol: null, slashes: null, auth: null, host: null, port: null, hostname: null, hash: null, search: null, query: null, pathname: null, path: null, href: null }); }
+Url.prototype.format = function () { return legacyFormat(this); };
+function queryObject(text) {
+  const out = Object.create(null);
+  for (const [key, value] of new URLSearchParams(text)) out[key] = key in out ? [].concat(out[key], value) : value;
+  return out;
+}
+function legacyParse(text, parseQueryString = false, slashesDenoteHost = false) {
+  if (text instanceof Url) return text;
+  if (typeof text !== "string") throw Object.assign(new TypeError(`The "url" argument must be of type string. Received ${text === null ? "null" : typeof text}`), { code: "ERR_INVALID_ARG_TYPE" });
+  const u = new Url();
+  // A backslash before the search or hash is a slash, as browsers and Node read it.
+  const cut = text.trim().search(/[?#]/);
+  let rest = cut === -1 ? text.trim().replace(/\\/g, "/") : text.trim().slice(0, cut).replace(/\\/g, "/") + text.trim().slice(cut);
+  const hashAt = rest.indexOf("#");
+  if (hashAt !== -1) { u.hash = rest.slice(hashAt); rest = rest.slice(0, hashAt); }
+  const queryAt = rest.indexOf("?");
+  if (queryAt !== -1) { u.search = rest.slice(queryAt); u.query = rest.slice(queryAt + 1); rest = rest.slice(0, queryAt); }
+  const proto = /^[a-z0-9.+-]+:/i.exec(rest);
+  if (proto) { u.protocol = proto[0].toLowerCase(); rest = rest.slice(proto[0].length); }
+  if ((proto || slashesDenoteHost) && rest.startsWith("//") && u.protocol !== "javascript:") { u.slashes = true; rest = rest.slice(2); }
+  // Node reads a host after "//", and for a protocol neither slashed nor hostless (mailto:) without one.
+  if (u.slashes || (u.protocol && !SLASHED.has(u.protocol) && u.protocol !== "javascript:")) {
+    const end = rest.search(/[/]/);
+    let host = end === -1 ? rest : rest.slice(0, end);
+    rest = end === -1 ? "" : rest.slice(end);
+    const at = host.lastIndexOf("@");
+    if (at !== -1) { u.auth = decodeURIComponent(host.slice(0, at)); host = host.slice(at + 1); }
+    const port = /:(\d*)$/.exec(host);
+    if (port) { if (port[1]) u.port = port[1]; host = host.slice(0, port.index); }
+    u.hostname = host.replace(/^\[|\]$/g, "").toLowerCase();
+    u.host = `${host.toLowerCase()}${u.port ? `:${u.port}` : ""}`;
+  }
+  if (rest) u.pathname = rest;
+  else if (u.slashes && SLASHED.has(u.protocol)) u.pathname = "/";
+  if (u.pathname !== null || u.search !== null) u.path = `${u.pathname ?? ""}${u.search ?? ""}`;
+  if (parseQueryString) u.query = queryObject(u.query ?? "");
+  u.href = legacyFormat(u);
+  return u;
+}
+function legacyFormat(u) {
+  const protocol = u.protocol ? (u.protocol.endsWith(":") ? u.protocol : `${u.protocol}:`) : "";
+  let host = "";
+  if (u.host) host = `${u.auth ? `${encodeURIComponent(u.auth).replace(/%3A/i, ":")}@` : ""}${u.host}`;
+  else if (u.hostname) host = `${u.auth ? `${encodeURIComponent(u.auth).replace(/%3A/i, ":")}@` : ""}${u.hostname.includes(":") ? `[${u.hostname}]` : u.hostname}${u.port ? `:${u.port}` : ""}`;
+  let pathname = u.pathname ?? "";
+  const slashes = u.slashes || ((!protocol || SLASHED.has(protocol)) && host !== "");
+  if (slashes && host !== "" && pathname && !pathname.startsWith("/")) pathname = `/${pathname}`;
+  let search = u.search ?? "";
+  if (!search && u.query && typeof u.query === "object" && Object.keys(u.query).length) search = `?${new URLSearchParams(Object.entries(u.query).flatMap(([k, v]) => [].concat(v).map((x) => [k, String(x)])))}`;
+  if (search && !search.startsWith("?")) search = `?${search}`;
+  const hash = u.hash ? (u.hash.startsWith("#") ? u.hash : `#${u.hash}`) : "";
+  return `${protocol}${slashes ? "//" : ""}${host}${pathname}${search}${hash}`;
+}
 function urlModule() {
   return {
     URL, URLSearchParams,
     fileURLToPath(url) { const u = typeof url === "string" ? new URL(url) : url; if (u.protocol !== "file:") throw Object.assign(new TypeError("The URL must be of scheme file"), { code: "ERR_INVALID_URL_SCHEME" }); return decodeURIComponent(u.pathname); },
     // As Node's: a path that ends in a separator keeps it (a directory's URL, against which others resolve).
     pathToFileURL: (path) => { const full = normalize(String(path), globalThis.process?.cwd?.() ?? "/"); const slash = /\/$/.test(String(path)) && full !== "/" ? "/" : ""; return new URL(`file://${encodeURI(full + slash).replace(/[?#]/g, encodeURIComponent)}`); },
-    parse(text) { try { const u = new URL(text); return { protocol: u.protocol, host: u.host, hostname: u.hostname, port: u.port || null, pathname: u.pathname, search: u.search || null, query: u.search ? u.search.slice(1) : null, hash: u.hash || null, href: u.href, path: `${u.pathname}${u.search}` }; } catch { return { protocol: null, host: null, pathname: text, path: text, href: text, search: null, query: null, hash: null }; } },
-    format: (u) => (u instanceof URL ? u.href : `${u.protocol ?? ""}${u.slashes || u.protocol ? "//" : ""}${u.host ?? u.hostname ?? ""}${u.pathname ?? ""}${u.search ?? ""}${u.hash ?? ""}`),
+    Url, parse: legacyParse,
+    // As Node's: against an absolute URL, the URL standard's resolution; against a relative one, the same, kept relative.
+    resolve(from, to) {
+      from = String(from); to = String(to);
+      if (/^[a-z][a-z0-9.+-]*:/i.test(from)) return new URL(to, from).href;
+      const out = new URL(to, new URL(from, "resolve://dummy/")).href.slice("resolve://dummy".length);
+      return from.startsWith("/") || to.startsWith("/") ? out : out.slice(1);
+    },
+    format: (u, options) => (u instanceof URL ? (options && options.fragment === false ? u.href.replace(/#.*$/, "") : u.href) : typeof u === "string" ? legacyFormat(legacyParse(u)) : legacyFormat(u)),
   };
 }
 
@@ -484,7 +550,7 @@ function cryptoModule(buffer) {
 }
 
 // ---- fs ----
-function fsModule({ vfs, buffer, cwd, process: processOf, events, stream }) {
+function fsModule({ vfs, buffer, cwd, process: processOf, events, stream, keepAlive = () => () => {} }) {
   const at = (path) => {
     if (path instanceof URL) path = decodeURIComponent(path.pathname);
     if (ArrayBuffer.isView(path)) path = dec.decode(path);
@@ -529,6 +595,18 @@ function fsModule({ vfs, buffer, cwd, process: processOf, events, stream }) {
     accessSync(p) { if (!vfs.fs.exists(at(p))) vfs.fs.stat(at(p)); },
     mkdtempSync(prefix) { const path = `${prefix}${Math.random().toString(36).slice(2, 8)}`; vfs.fs.mkdir(at(path)); return path; },
   };
+  // opendir: a directory's entries read one at a time, as Node's Dir gives them (read, close, async iteration).
+  const dirClosed = () => Object.assign(new Error("Directory handle was closed"), { code: "ERR_DIR_CLOSED" });
+  class Dir {
+    constructor(path, entries) { this.path = path; this._entries = entries; this._closed = false; }
+    readSync() { if (this._closed) throw dirClosed(); return this._entries.shift() ?? null; }
+    read(cb) { const p = Promise.resolve().then(() => this.readSync()); if (!cb) return p; p.then((d) => cb(null, d), cb); }
+    closeSync() { if (this._closed) throw dirClosed(); this._closed = true; }
+    close(cb) { const p = Promise.resolve().then(() => this.closeSync()); if (!cb) return p; p.then(() => cb(null), cb); }
+    async *entries() { try { for (let d = this.readSync(); d !== null; d = this.readSync()) yield d; } finally { if (!this._closed) this.closeSync(); } }
+    [Symbol.asyncIterator]() { return this.entries(); }
+  }
+  sync.opendirSync = (p) => new Dir(String(p), sync.readdirSync(p, { withFileTypes: true }));
   // Callback and promise forms of every synchronous one: the work is done at once, the answer given after it.
   const callbacks = {}, promises = {};
   for (const [name, fn] of Object.entries(sync)) {
@@ -543,10 +621,10 @@ function fsModule({ vfs, buffer, cwd, process: processOf, events, stream }) {
   promises.cp = async (src, dest, options) => sync.cpSync(src, dest, options);
   const constants = { F_OK: 0, R_OK: 4, W_OK: 2, X_OK: 1, ...O, S_IFMT: 0o170000, S_IFREG: 0o100000, S_IFDIR: 0o40000, S_IFLNK: 0o120000, COPYFILE_EXCL: 1 };
   // File descriptors, streams and watchers (fs-fd.mjs).
-  const d = descriptors({ vfs, at, process: processOf, Buffer: buffer.Buffer, statOf, EventEmitter: events, stream });
+  const d = descriptors({ vfs, at, process: processOf, Buffer: buffer.Buffer, statOf, EventEmitter: events, stream, keepAlive });
   return {
     ...sync, ...d.sync, ...callbacks, ...d.callbacks,
-    promises: { ...promises, ...d.promises, constants }, constants, Stats,
+    promises: { ...promises, ...d.promises, constants }, constants, Stats, Dir,
     createReadStream: d.createReadStream, createWriteStream: d.createWriteStream, watch: d.watch, watchFile: d.watchFile, unwatchFile: d.unwatchFile, FSWatcher: d.FSWatcher,
   };
 }
@@ -596,7 +674,23 @@ function readlineModule(EventEmitter) {
 
 // ---- vm (one realm: a context is the object a program's names are looked up in first, not a separate global) ----
 function vmModule() {
-  const run = (code, context, filename) => new Function("__context", `with (__context) { return eval(${JSON.stringify(String(code))}); }${filename ? `\n//# sourceURL=${filename}` : ""}`)(context ?? globalThis);
+  // A context is the code's global: every name is looked up on it first, then among the engine's own globals (Object,
+  // JSON, ...); what the code assigns, and globalThis, are the context itself, as in a new V8 context.
+  const sandboxes = new WeakMap();
+  const sandboxOf = (context) => {
+    if (sandboxes.has(context)) return sandboxes.get(context);
+    const self = new Proxy(context, {
+      has: () => true,
+      get: (target, key) => (key === Symbol.unscopables ? undefined : key in target ? target[key] : key === "globalThis" ? self : globalThis[key]),
+      set: (target, key, value) => { target[key] = value; return true; },
+    });
+    sandboxes.set(context, self);
+    return self;
+  };
+  const run = (code, context, filename) => {
+    const scope = context === undefined || context === null || context === globalThis ? globalThis : sandboxOf(context);
+    return new Function("__context", `with (__context) { return eval(${JSON.stringify(String(code))}); }${filename ? `\n//# sourceURL=${filename}` : ""}`).call(scope, scope);
+  };
   class Script {
     constructor(code, options = {}) { this.code = code; this.filename = typeof options === "string" ? options : options.filename; }
     runInThisContext() { return (0, eval)(this.code); }
@@ -608,28 +702,43 @@ function vmModule() {
 
 // ---- async_hooks (a store held across synchronous calls and the awaits of run's own promise; no resource hooks) ----
 function asyncHooksModule() {
+  // Each storage's store is in the async context (async-context.mjs): set by run, carried to what is scheduled inside it.
+  const inside = (frame, fn, self, args) => { const before = enterContext(frame); try { return fn.apply(self, args); } finally { leaveContext(before); } };
+  const without = (storage) => { const next = new Map(currentContext()); next.delete(storage); return next; };
   class AsyncLocalStorage {
-    #store = undefined; #active = false;
-    getStore() { return this.#active ? this.#store : undefined; }
+    getStore() { return currentContext().get(this); }
     run(store, fn, ...args) {
-      const before = [this.#store, this.#active];
-      this.#store = store; this.#active = true;
+      const frame = new Map(currentContext()).set(this, store);
+      const before = enterContext(frame);
       let result;
-      try { result = fn(...args); } catch (error) { [this.#store, this.#active] = before; throw error; }
-      if (result && typeof result.then === "function") return result.finally(() => { [this.#store, this.#active] = before; });
-      [this.#store, this.#active] = before;
+      try { result = fn(...args); } catch (error) { leaveContext(before); throw error; }
+      // An async callback's awaits resume where the engine resumes them, unseen: its frame stays current until it settles.
+      if (result && typeof result.then === "function") whenSettled(result, () => { if (currentContext() === frame) leaveContext(before); });
+      else leaveContext(before);
       return result;
     }
-    enterWith(store) { this.#store = store; this.#active = true; }
-    exit(fn, ...args) { const before = [this.#store, this.#active]; this.#active = false; try { return fn(...args); } finally { [this.#store, this.#active] = before; } }
-    disable() { this.#active = false; }
+    enterWith(store) { enterContext(new Map(currentContext()).set(this, store)); }
+    exit(fn, ...args) { return inside(without(this), fn, undefined, args); }
+    disable() { enterContext(without(this)); }
+    static bind(fn) { return bindContext(fn); }
+    static snapshot() { const frame = currentContext(); return (fn, ...args) => inside(frame, fn, undefined, args); }
   }
-  class AsyncResource { constructor(type) { this.type = type; } runInAsyncScope(fn, self, ...args) { return fn.apply(self, args); } emitDestroy() { return this; } bind(fn) { return fn; } static bind(fn) { return fn; } }
-  return { AsyncLocalStorage, AsyncResource, executionAsyncId: () => 1, triggerAsyncId: () => 0, createHook: () => ({ enable() { return this; }, disable() { return this; } }) };
+  class AsyncResource {
+    #frame = currentContext();
+    constructor(type) { this.type = type; }
+    runInAsyncScope(fn, self, ...args) { return inside(this.#frame, fn, self, args); }
+    emitDestroy() { return this; }
+    bind(fn, self) { const resource = this; return function (...args) { return resource.runInAsyncScope(fn, self ?? this, ...args); }; }
+    static bind(fn, type, self) { return new AsyncResource(type ?? "bound-anonymous-fn").bind(fn, self); }
+  }
+  // No async resources are tracked here: the resource of every execution is one object (executionAsyncResource), so a
+  // package that keeps its context on it (Nuxt's unctx) keeps it for the run.
+  const resource = {};
+  return { AsyncLocalStorage, AsyncResource, executionAsyncId: () => 1, triggerAsyncId: () => 0, executionAsyncResource: () => resource, asyncWrapProviders: Object.freeze({}), createHook: () => ({ enable() { return this; }, disable() { return this; } }) };
 }
 
 /** The core modules this runtime provides, by name (without `node:`). */
-export const PROVIDED = Object.freeze(["assert", "assert/strict", "async_hooks", "buffer", "child_process", "console", "crypto", "diagnostics_channel", "dns", "dns/promises", "events", "fs", "fs/promises", "http", "http2", "https", "inspector", "module", "net", "os", "path", "path/posix", "perf_hooks", "process", "querystring", "readline", "readline/promises", "stream", "stream/promises", "string_decoder", "timers", "timers/promises", "tls", "tty", "url", "util", "util/types", "v8", "vm", "worker_threads", "zlib"]);
+export const PROVIDED = Object.freeze(["assert", "assert/strict", "async_hooks", "buffer", "child_process", "console", "constants", "crypto", "diagnostics_channel", "dns", "dns/promises", "events", "fs", "fs/promises", "http", "http2", "https", "inspector", "module", "net", "os", "path", "path/posix", "perf_hooks", "process", "querystring", "readline", "readline/promises", "stream", "stream/promises", "stream/web", "string_decoder", "timers", "timers/promises", "tls", "tty", "url", "util", "util/types", "v8", "vm", "worker_threads", "zlib"]);
 
 /** Makes the provided core modules for one process: name -> exports, built when first required. */
 export function coreModules(context) {
@@ -642,6 +751,8 @@ export function coreModules(context) {
       case "events": value = eventsModule(); break;
       case "stream": value = streamModule(get("events")); break;
       case "stream/promises": value = get("stream").promises; break;
+      // The engine's own WHATWG streams, as Node's stream/web are the same classes as its globals.
+      case "stream/web": value = Object.fromEntries(["ReadableStream", "ReadableStreamDefaultReader", "ReadableStreamBYOBReader", "ReadableStreamBYOBRequest", "ReadableByteStreamController", "ReadableStreamDefaultController", "TransformStream", "TransformStreamDefaultController", "WritableStream", "WritableStreamDefaultWriter", "WritableStreamDefaultController", "ByteLengthQueuingStrategy", "CountQueuingStrategy", "TextEncoderStream", "TextDecoderStream", "CompressionStream", "DecompressionStream"].map((n) => [n, globalThis[n]])); break;
       case "readline": value = readlineModule(get("events")); break;
       case "readline/promises": value = get("readline").promises; break;
       case "vm": value = vmModule(); break;
@@ -677,6 +788,8 @@ export function coreModules(context) {
       case "timers": value = { setTimeout, clearTimeout, setInterval, clearInterval, setImmediate: context.setImmediate, clearImmediate: context.clearImmediate }; break;
       case "timers/promises": value = { setTimeout: (ms, v) => new Promise((r) => setTimeout(() => r(v), ms)), setImmediate: (v) => new Promise((r) => context.setImmediate(() => r(v))) }; break;
       case "module": value = context.moduleModule; break;
+      // Deprecated in Node but still required (watchpack under Next.js): os errno and signals, fs and crypto constants.
+      case "constants": value = Object.freeze({ ...get("os").constants.errno, ...get("os").constants.signals, ...get("fs").constants, ...(get("crypto").constants ?? {}) }); break;
       default: throw Object.assign(new Error(`Cannot find module 'node:${name}'`), { code: "ERR_UNKNOWN_BUILTIN_MODULE" });
     }
     made.set(name, value);

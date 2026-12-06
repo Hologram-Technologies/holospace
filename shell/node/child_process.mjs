@@ -19,6 +19,8 @@ export function childProcessModule({ EventEmitter, stream, spawnChild, cwd, env,
     const modeOf = (fd) => (typeof options.stdio === "string" ? options.stdio : Array.isArray(options.stdio) ? options.stdio[fd] ?? "pipe" : "pipe");
     const modes = [null, modeOf(1), modeOf(2)];
     if (options.shell) [command, args] = [words(command)[0], [...words(command).slice(1), ...args]];
+    // An IPC channel, as fork() gives one, or spawn() with "ipc" in its stdio: child.send() and its 'message' events.
+    const ipc = Array.isArray(options.stdio) && options.stdio.includes("ipc");
     const child = new ChildProcess();
     child.pid = 1000 + (next += 1);
     child.spawnfile = command;
@@ -29,10 +31,15 @@ export function childProcessModule({ EventEmitter, stream, spawnChild, cwd, env,
     // A child keeps its parent alive until it ends, unless unref'd (and again once ref'd), as in Node.
     let held = keepAlive(), ended = false;
     const release = () => { ended = true; held?.(); held = null; };
-    const handle = spawnChild({ command: String(command), args: args.map(String), cwd: options.cwd ? String(options.cwd) : cwd(), env: { ...(options.env ?? env) } }, {
+    const closeChannel = () => { if (!child.connected) return; child.connected = false; queueMicrotask(() => child.emit("disconnect")); };
+    const handle = spawnChild({ command: String(command), args: args.map(String), cwd: options.cwd ? String(options.cwd) : cwd(), env: { ...(options.env ?? env) }, ...(ipc ? { ipc: true } : {}) }, {
+      // What the child sent (JSON, as Node's default serialisation), and its end of the channel closing.
+      message: (message) => { if (child.connected) child.emit("message", message, undefined); },
+      disconnected: closeChannel,
       output: (fd, data) => { const chunk = typeof data === "string" ? data : Buffer.from(data); const mode = modes[fd === 2 ? 2 : 1]; if (mode === "inherit") (fd === 2 ? parent().stderr : parent().stdout).write(chunk); else if (mode !== "ignore") (fd === 2 ? child.stderr : child.stdout).push(chunk); },
       exit: (code) => {
         child.exitCode = code;
+        closeChannel();
         child.stdout.push(null); child.stderr.push(null);
         let ends = 0;
         const closed = () => { ends += 1; if (ends === 2) { child.emit("close", code, null); release(); } };
@@ -46,6 +53,20 @@ export function childProcessModule({ EventEmitter, stream, spawnChild, cwd, env,
     child.stdin = new stream.Writable({ write: (chunk, encoding, cb) => { handle.input(typeof chunk === "string" ? new TextEncoder().encode(chunk) : Uint8Array.from(chunk)); cb(); }, final: (cb) => { handle.end(); cb(); } });
     for (const s of [child.stdin, child.stdout, child.stderr]) { s.unref = () => s; s.ref = () => s; }
     child.kill = (signal = "SIGTERM") => { child.killed = true; child.signalCode = signal; handle.kill(); return true; };
+    if (ipc) {
+      child.connected = true;
+      child.send = (message, handle2, options2, cb) => {
+        cb = [handle2, options2, cb].find((x) => typeof x === "function");
+        if (!child.connected) { const error = Object.assign(new Error("Channel closed"), { code: "ERR_IPC_CHANNEL_CLOSED" }); if (cb) queueMicrotask(() => cb(error)); else queueMicrotask(() => child.emit("error", error)); return false; }
+        if (message === undefined) throw Object.assign(new TypeError('The "message" argument must be specified'), { code: "ERR_MISSING_ARGS" });
+        handle.send(JSON.parse(JSON.stringify(message)));
+        // The callback comes once the message is written, after a 'disconnect' asked for in the same turn, as in Node.
+        if (cb) setTimeout(() => cb(null), 0);
+        return true;
+      };
+      child.disconnect = () => { if (!child.connected) return; handle.disconnect(); closeChannel(); };
+      child.channel = { ref: () => child.ref(), unref: () => child.unref() };
+    }
     child.unref = () => { held?.(); held = null; return child; };
     child.ref = () => { if (!held && !ended) held = keepAlive(); return child; };
     queueMicrotask(() => child.emit("spawn"));
@@ -77,7 +98,12 @@ export function childProcessModule({ EventEmitter, stream, spawnChild, cwd, env,
     const [command, ...args] = words(commandLine);
     return collect(spawn(command, args, options ?? {}), options ?? {}, cb);
   }
-  const fork = (modulePath, args = [], options = {}) => { const o = Array.isArray(args) ? options : args; return spawn("node", [modulePath, ...(Array.isArray(args) ? args : [])], { stdio: "inherit", ...o }); };
+  // fork(): a node child with an IPC channel; its stdout and stderr are this process's unless `silent`, as in Node.
+  const fork = (modulePath, args = [], options = {}) => {
+    const o = (Array.isArray(args) ? options : args) ?? {};
+    const stdio = Array.isArray(o.stdio) ? (o.stdio.includes("ipc") ? o.stdio : [...o.stdio, "ipc"]) : o.silent ? ["pipe", "pipe", "pipe", "ipc"] : ["inherit", "inherit", "inherit", "ipc"];
+    return spawn("node", [modulePath, ...(Array.isArray(args) ? args : [])], { ...o, stdio });
+  };
 
   return {
     spawn, exec, execFile, fork, ChildProcess,

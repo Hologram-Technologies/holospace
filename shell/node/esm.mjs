@@ -41,6 +41,7 @@ const exportable = (names) => names.filter((n) => IDENTIFIER.test(n) && !RESERVE
  */
 export function esmLoader({ resolver, core, requireFile, readFile, keepAlive = () => () => {} }) {
   const urls = new Map(); // path or "node:name" -> URL
+  const paths = new Map(); // a module's URL -> its path
   const inBrowser = typeof Blob === "function" && typeof URL.createObjectURL === "function" && typeof WorkerGlobalScope !== "undefined";
   const urlOf = (text) => (inBrowser ? URL.createObjectURL(new Blob([text], { type: "text/javascript" })) : nodeFiles ? nodeFiles(text) : `data:text/javascript;base64,${base64(text)}`);
   const failure = (code, message) => Object.assign(new Error(message), { code });
@@ -106,10 +107,15 @@ export function esmLoader({ resolver, core, requireFile, readFile, keepAlive = (
     }
     const url = urlOf(text);
     urls.set(path, url);
+    paths.set(url, path);
     return url;
   }
 
   const meta = new Map();
+  // The file a module's URL was made from: a browser names a module run from a blob: URL by that URL in its stack, not
+  // by the sourceURL it carries, so code that asks which module called it (the runtime's Function, for an import() a
+  // package builds with new Function) reads the path here.
+  globalThis.__holospacePathOf = (url) => paths.get(url) ?? null;
   globalThis.__holospaceCore = core;
   globalThis.__holospaceRequire = requireFile;
   globalThis.__holospaceMeta = (path) => {

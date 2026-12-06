@@ -226,6 +226,8 @@ export function httpModule({ EventEmitter, stream, Buffer, net, nextTick, setTim
       this._makeHead();
       return this;
     }
+    // What Node's own write and end call when no head is made yet; middleware (compression) calls it as Node's does.
+    _implicitHeader() { this.writeHead(this.statusCode); }
     writeContinue(cb) { this._out(Buffer.from("HTTP/1.1 100 Continue\r\n\r\n")); if (cb) nextTick(cb); }
     writeProcessing(cb) { this._out(Buffer.from("HTTP/1.1 102 Processing\r\n\r\n")); if (cb) nextTick(cb); }
     writeEarlyHints() {}

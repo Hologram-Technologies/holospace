@@ -518,10 +518,10 @@ export class WebContainer {
       let table;
       try { table = await this.#nodeTable(); } catch (error) { sink.error(error); return null; }
       const { spawnNode } = await import("./node-host.mjs");
-      const p = await spawnNode({ vfs: this.#vfs, argv: args, env, cwd, root: CONTAINER_ROOT, table, worker: spec.worker ?? null, version: this.#options.nodeVersion, network: this.#network, onData: (fd, data) => sink.output(fd, data), onSpawn: (spec, inner) => this.#child(spec, inner) });
+      const p = await spawnNode({ vfs: this.#vfs, argv: args, env, cwd, root: CONTAINER_ROOT, table, worker: spec.worker ?? null, version: this.#options.nodeVersion, network: this.#network, ipc: Boolean(spec.ipc), onMessage: (m) => sink.message?.(m), onDisconnect: () => sink.disconnected?.(), onData: (fd, data) => sink.output(fd, data), onSpawn: (spec, inner) => this.#child(spec, inner) });
       p.exit.then((code) => sink.exit(code));
       const writer = p.input.getWriter();
-      return { input: (text) => writer.write(text).catch(() => {}), end: () => writer.close().catch(() => {}), kill: () => p.kill() };
+      return { input: (text) => writer.write(text).catch(() => {}), end: () => writer.close().catch(() => {}), kill: () => p.kill(), send: (m) => p.send(m), disconnect: () => p.disconnect() };
     }
     const relative = cwd === this.#workdir ? "." : cwd.startsWith(`${this.#workdir}/`) ? cwd.slice(this.#workdir.length + 1) : null;
     if (relative === null) { sink.error(Object.assign(new Error(`spawn ${command} ENOENT: ${cwd} is outside the workdir`), { code: "ENOENT" })); return null; }

@@ -157,7 +157,11 @@ export function netModule({ EventEmitter, stream, Buffer, transport, keepAlive, 
       this._host = options.host;
       if (this._refd) this._release = keepAlive();
       const release = () => { this._release?.(); this._release = null; };
-      needTransport().listen(port, (handle, remotePort) => this._accept(handle, remotePort)).then(({ id, port: given }) => {
+      // The bind is asked of the page and answered later; in Node it is done at once. So the bind itself keeps the
+      // process alive until it is answered, even for a server unref'd first (get-port-please, under Nuxt, unrefs its
+      // probe, then listens, then closes): otherwise the process ended while the answer was on its way.
+      const binding = keepAlive();
+      needTransport().listen(port, (handle, remotePort) => this._accept(handle, remotePort)).finally(binding).then(({ id, port: given }) => {
         this._id = id;
         this._port = given;
         this._listening = true;

@@ -11,6 +11,7 @@
 // container, and fetch() to a loopback URL goes there too. Not yet: stdin, signals, worker_threads, https: each
 // refused, never answered by a stand-in.
 import { installStackTraceApi } from "./stack-trace.mjs";
+import { bindTask as bindContext, bindPromises } from "./async-context.mjs";
 import { normalize } from "../vfs.mjs";
 import { BUILTINS, moduleResolver } from "../resolve.mjs";
 import { coreModules, PROVIDED } from "./builtins.mjs";
@@ -34,7 +35,7 @@ class Exit extends Error { constructor(code) { super(`process.exit(${code})`); t
  * the workspace at `root`. `table` is the kernel's resolve answers (decisionTable). `write(fd, text)` takes the
  * process's output. Gives { exit: Promise<number>, kill() }.
  */
-export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, write, version = NODE_VERSION, spawnChild = null, transport = null, worker = null, nativeAddon = null }) {
+export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, write, version = NODE_VERSION, spawnChild = null, transport = null, worker = null, ipc = null, nativeAddon = null }) {
   if (!/^v\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(version)) throw Object.assign(new Error(`${version} is not a Node version (vMAJOR.MINOR.PATCH)`), { code: "ERR_INVALID_ARG_VALUE" });
   let current = normalize(cwd);
   let finished = false;
@@ -66,6 +67,7 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
     }, 0);
   };
   const track = (native, clear, repeat) => (fn, ms, ...args) => {
+    fn = bindContext(fn);
     const id = native(() => {
       if (!repeat) { const held = timers.get(id) !== null; timers.delete(id); if (held) handles -= 1; }
       guard(() => fn(...args));
@@ -124,14 +126,14 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
   const EventEmitter = coreModules({})("events");
   const process = new EventEmitter();
   Object.assign(process, {
-    title: "node", version, versions: { node: version.slice(1), v8: "12.4.254.21-node.33", uv: "1.51.0", modules: "127", holospace: "1" },
+    title: "node", version, versions: { node: version.slice(1), v8: "12.4.254.21-node.33", uv: "1.51.0", modules: "127", holospace: "1", webcontainer: "1.6.4" },
     arch: "x64", platform: "linux", release: { name: "node", lts: "Jod" }, pid: 1, ppid: 0, execPath: EXEC_PATH, execArgv: [], argv0: "node",
     env: Object.fromEntries(Object.entries(env).map(([k, v]) => [k, String(v)])), exitCode: undefined, config: { variables: {} }, features: {},
     cwd: () => current,
     chdir(dir) { const target = normalize(dir, current); if (!vfs.fs.stat(target).isDirectory()) throw Object.assign(new Error(`ENOTDIR: not a directory, chdir '${dir}'`), { code: "ENOTDIR" }); current = target; },
     exit(code) { if (code !== undefined) process.exitCode = Number(code); throw new Exit(process.exitCode ?? 0); },
     abort() { throw new Exit(134); },
-    nextTick: (fn, ...args) => native.queueMicrotask(() => guard(() => fn(...args))),
+    nextTick: (fn, ...args) => { const f = bindContext(fn); native.queueMicrotask(() => guard(() => f(...args))); },
     hrtime: Object.assign((prev) => { const t = performance.now(); const s = Math.floor(t / 1000), ns = Math.floor((t % 1000) * 1e6); if (!prev) return [s, ns]; let ds = s - prev[0], dn = ns - prev[1]; if (dn < 0) { ds -= 1; dn += 1e9; } return [ds, dn]; }, { bigint: () => BigInt(Math.floor(performance.now() * 1e6)) }),
     uptime: () => performance.now() / 1000,
     memoryUsage: Object.assign(() => ({ rss: 0, heapTotal: 0, heapUsed: 0, external: 0, arrayBuffers: 0 }), { rss: () => 0 }),
@@ -139,7 +141,7 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
     umask: () => 0o22, getuid: () => 1000, getgid: () => 1000, geteuid: () => 1000, getegid: () => 1000,
     emitWarning(warning, type = "Warning") { const message = warning instanceof Error ? warning.message : warning; write(2, `(node:1) ${typeof type === "string" ? type : type?.type ?? "Warning"}: ${message}\n(Use \`node --trace-warnings ...\` to show where the warning was created)\n`); },
     kill: () => { throw Object.assign(new Error("process.kill is not provided here"), { code: "ERR_NOT_PROVIDED" }); },
-    binding: () => { throw Object.assign(new Error("process.binding is not provided here"), { code: "ERR_NOT_PROVIDED" }); },
+    binding: (name) => { throw Object.assign(new Error(`process.binding("${name}") is not provided here`), { code: "ERR_NOT_PROVIDED" }); },
   });
   // stdout and stderr are Writables; stdin a Readable of what the process is given (input()), ended by endInput().
   const { Writable, Readable } = coreModules({})("stream");
@@ -162,6 +164,50 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
   process.stdin = stdin;
   const input = (data) => { if (!stdinEnded && !finished) stdin.push(core("buffer").Buffer.from(typeof data === "string" ? data : data)); };
   const endInput = () => { if (stdinEnded) return; stdinEnded = true; stdin.push(null); if (stdin.listenerCount("data") === 0 && stdin.listenerCount("readable") === 0) releaseStdin(); };
+
+  // ---- The IPC channel of a child started by fork(): process.send, 'message', disconnect. `ipc.send(message)` gives a
+  // message to the parent. Messages go as Node's default serialisation does, by JSON. As in Node, an open channel keeps
+  // the process alive while something listens for 'message' (or 'disconnect'), and process.channel.unref() lets it go.
+  let channelHeld = null, channelRef = true;
+  const channelListened = () => process.listenerCount("message") + process.listenerCount("disconnect") > 0;
+  const holdChannel = () => {
+    const want = Boolean(ipc) && process.connected && channelRef && channelListened();
+    if (want && !channelHeld) { handles += 1; channelHeld = true; }
+    else if (!want && channelHeld) { channelHeld = null; handles -= 1; settle(); }
+  };
+  const disconnect = () => {
+    if (!process.connected) return;
+    process.connected = false;
+    ipc?.disconnect?.();
+    native.queueMicrotask(() => { process.emit("disconnect"); holdChannel(); });
+  };
+  // A message that comes before the program listens (the parent sends as soon as fork() returns, before the child's
+  // main module has run) waits for its first 'message' listener, as Node reads the channel only once its loop runs.
+  const early = [];
+  const receive = (message) => {
+    if (!ipc || !process.connected || finished) return;
+    if (process.listenerCount("message") === 0) { early.push(message); return; }
+    process.emit("message", message, undefined);
+  };
+  const deliverEarly = () => { while (early.length && process.listenerCount("message") > 0 && process.connected && !finished) process.emit("message", early.shift(), undefined); };
+  if (ipc) {
+    process.connected = true;
+    process.send = (message, handle, options, cb) => {
+      cb = [handle, options, cb].find((x) => typeof x === "function");
+      if (!process.connected) { const error = Object.assign(new Error("Channel closed"), { code: "ERR_IPC_CHANNEL_CLOSED" }); if (cb) native.queueMicrotask(() => cb(error)); else native.queueMicrotask(() => process.emit("error", error)); return false; }
+      if (message === undefined) throw Object.assign(new TypeError('The "message" argument must be specified'), { code: "ERR_MISSING_ARGS" });
+      ipc.send(JSON.parse(JSON.stringify(message)));
+      if (cb) native.setTimeout(() => cb(null), 0);
+      return true;
+    };
+    process.disconnect = disconnect;
+    process.channel = { ref: () => { channelRef = true; holdChannel(); }, unref: () => { channelRef = false; holdChannel(); } };
+    process.on("newListener", (name) => {
+      if (name === "message" || name === "disconnect") native.queueMicrotask(holdChannel);
+      if (name === "message" && early.length) native.setTimeout(deliverEarly, 0);
+    });
+    process.on("removeListener", (name) => { if (name === "message" || name === "disconnect") native.queueMicrotask(holdChannel); });
+  }
 
   // ---- console ----
   let indent = "";
@@ -187,48 +233,87 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
   const resolver = moduleResolver({ vfs, root, table, provided: PROVIDED });
   const cache = Object.create(null);
   const formatOf = (path) => (path.endsWith(".json") ? "json" : resolver.resolveSync(path, { from: path, mode: "require" }).format);
+  // Node's CommonJS loader, with its hooks honoured: require goes through Module._load and Module._resolveFilename, and
+  // a file is read by the handler require.extensions names for it, so a program can replace any of them (Next.js's
+  // config loader wraps the '.js' handler to compile TypeScript; its server aliases packages in _resolveFilename).
+  const extensions = Object.create(null);
+  const nodeModulePaths = (dir) => {
+    const parts = String(dir).split("/").filter(Boolean), out = [];
+    for (let i = parts.length; i >= 0; i -= 1) if (parts[i - 1] !== "node_modules") out.push(`/${[...parts.slice(0, i), "node_modules"].join("/")}`);
+    return out;
+  };
+  // The longest registered extension of the file's name, as Node finds it ('.test.js' before '.js').
+  const extensionOf = (filename) => {
+    const name = filename.slice(filename.lastIndexOf("/") + 1);
+    for (let at = name.indexOf(".", 1); at !== -1; at = name.indexOf(".", at + 1)) if (extensions[name.slice(at)]) return name.slice(at);
+    return ".js";
+  };
   class Module {
-    constructor(id, parent) { this.id = id; this.filename = id; this.path = id.slice(0, id.lastIndexOf("/")) || "/"; this.exports = {}; this.loaded = false; this.children = []; this.parent = parent ?? null; this.paths = []; this.require = requireFrom(this); }
+    constructor(id = "", parent) {
+      id = String(id);
+      this.id = id; this.filename = id; this.path = id.includes("/") ? id.slice(0, id.lastIndexOf("/")) || "/" : ".";
+      this.exports = {}; this.loaded = false; this.children = []; this.parent = parent ?? null;
+      this.paths = id.startsWith("/") ? nodeModulePaths(this.path) : [];
+      this.require = requireFrom(this);
+    }
+    _compile(content, filename) { return compile(this, content, filename ?? this.filename); }
+    load(filename) { this.filename = filename; extensions[extensionOf(filename)](this, filename); this.loaded = true; }
   }
   const requireFrom = (module) => {
-    const require = (specifier) => load(specifier, module);
-    require.resolve = (specifier) => { const found = resolver.resolveSync(specifier, { from: module.filename, mode: "require" }); return found.kind === "builtin" ? found.name.replace(/^node:/, "") : found.path; };
-    require.resolve.paths = () => [];
+    const require = (specifier) => Module._load(specifier, module, false);
+    require.resolve = (specifier, options) => Module._resolveFilename(specifier, module, false, options);
+    require.resolve.paths = (specifier) => (/^(\.|\/)/.test(specifier) ? [module.path] : BUILTINS.includes(String(specifier).replace(/^node:/, "")) ? null : module.paths);
     require.cache = cache;
+    require.extensions = extensions;
     require.main = mainModule;
     return require;
   };
-  const compile = (module, source) => {
-    const text = rewriteDynamicImports(source.startsWith("#!") ? `//${source}` : source, module.filename);
-    const wrapper = new Function("exports", "require", "module", "__filename", "__dirname", `${text}\n//# sourceURL=${module.filename}`);
-    wrapper.call(module.exports, module.exports, module.require, module, module.filename, module.path);
+  const compile = (module, source, filename = module.filename) => {
+    const text = rewriteDynamicImports(source.startsWith("#!") ? `//${source}` : source, filename);
+    const wrapper = new Function("exports", "require", "module", "__filename", "__dirname", `${text}\n//# sourceURL=${filename}`);
+    return wrapper.call(module.exports, module.exports, module.require, module, filename, filename.includes("/") ? filename.slice(0, filename.lastIndexOf("/")) || "/" : ".");
   };
-  const load = (specifier, parent) => {
-    const found = resolver.resolveSync(specifier, { from: parent.filename, mode: "require" });
-    if (found.kind === "builtin") return core(found.name.replace(/^node:/, ""));
-    if (cache[found.path]) return cache[found.path].exports;
-    // A native addon is machine code for a native Node: refused by name, never read as JavaScript.
-    if (found.path.endsWith(".node")) throw Object.assign(new Error(`${found.path} is a native addon (.node); nothing native runs in a tab${nativeAddon ? `: refused (${nativeAddon})` : ""}`), { code: "ERR_DLOPEN_FAILED", ...(nativeAddon ? { refusal: nativeAddon } : {}) });
-    if (found.format === "module") throw Object.assign(new Error(`require() of ES Module ${found.path} from ${parent.filename} is not supported here yet.`), { code: "ERR_REQUIRE_ESM" });
-    const module = new Module(found.path, parent);
-    cache[found.path] = module;
-    parent.children?.push(module);
-    try {
-      const source = vfs.fs.readFile(found.path, "utf8");
-      if (found.format === "json") module.exports = JSON.parse(source.charCodeAt(0) === 0xfeff ? source.slice(1) : source);
-      else compile(module, source);
-    } catch (error) { delete cache[found.path]; throw error; }
-    module.loaded = true;
-    return module.exports;
+  const readSource = (filename) => { const text = vfs.fs.readFile(filename, "utf8"); return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text; };
+  extensions[".js"] = (module, filename) => {
+    let format = "commonjs";
+    try { format = formatOf(filename); } catch { /* a name the resolver does not type: read as CommonJS */ }
+    if (format === "module") throw Object.assign(new Error(`require() of ES Module ${filename} from ${module.parent?.filename ?? "the program"} is not supported here yet.`), { code: "ERR_REQUIRE_ESM" });
+    module._compile(readSource(filename), filename);
   };
-  const moduleModule = Object.assign(function ModuleConstructor() {}, {
-    builtinModules: [...BUILTINS], Module: undefined,
+  extensions[".json"] = (module, filename) => {
+    try { module.exports = JSON.parse(readSource(filename)); } catch (error) { error.message = `${filename}: ${error.message}`; throw error; }
+  };
+  // A native addon is machine code for a native Node: refused by name, never read as JavaScript.
+  extensions[".node"] = (module, filename) => { throw Object.assign(new Error(`${filename} is a native addon (.node); nothing native runs in a tab${nativeAddon ? `: refused (${nativeAddon})` : ""}`), { code: "ERR_DLOPEN_FAILED", ...(nativeAddon ? { refusal: nativeAddon } : {}) }); };
+  Object.assign(Module, {
+    _cache: cache, _extensions: extensions, _nodeModulePaths: nodeModulePaths, globalPaths: [],
+    builtinModules: [...BUILTINS],
+    // Builtins come back by name (no "node:" unless only reached that way, as Node does); files by their path.
+    _resolveFilename(request, parent) {
+      const found = resolver.resolveSync(request, { from: parent?.filename?.startsWith("/") ? parent.filename : `${current === "/" ? "" : current}/[eval]`, mode: "require" });
+      return found.kind === "builtin" ? found.name.replace(/^node:/, "") : found.path;
+    },
+    _load(request, parent) {
+      const resolved = Module._resolveFilename(request, parent, false);
+      if (!resolved.startsWith("/")) return core(resolved.replace(/^node:/, ""));
+      if (cache[resolved]) return cache[resolved].exports;
+      const module = new Module(resolved, parent);
+      cache[resolved] = module;
+      parent?.children?.push(module);
+      try { module.load(resolved); } catch (error) { delete cache[resolved]; throw error; }
+      return module.exports;
+    },
+    wrapper: ["(function (exports, require, module, __filename, __dirname) { ", "\n});"],
+    wrap: (script) => `(function (exports, require, module, __filename, __dirname) { ${script}\n});`,
     // A path, a URL, or a file: URL as text (import.meta.url), as Node takes it.
     createRequire: (filename) => requireFrom(new Module(filename instanceof URL || String(filename).startsWith("file:") ? decodeURIComponent(new URL(String(filename)).pathname) : normalize(String(filename), current))),
     isBuiltin: (name) => BUILTINS.includes(String(name).replace(/^node:/, "")),
-    _cache: cache,
+    syncBuiltinESMExports() {},
+    // No source maps are kept: a caller asking for one is told there is none, as Node tells it without --enable-source-maps.
+    findSourceMap: () => undefined,
   });
-  moduleModule.Module = moduleModule;
+  Module.Module = Module;
+  const moduleModule = Module;
   // A child keeps its parent alive until it has ended, as a handle does in Node.
   const keepAlive = () => { handles += 1; let released = false; return () => { if (!released) { released = true; handles -= 1; settle(); } }; };
   core = coreModules({ vfs, process, console: console_, spawnChild, transport, worker, keepAlive, cwd: () => current, setImmediate: setImmediateT, clearImmediate: untrack, moduleModule });
@@ -236,7 +321,24 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
   // The globals a CommonJS program sees, beside the engine's own.
   const scope = globalThis;
   installStackTraceApi(scope.Error);
-  Object.assign(scope, { process, console: console_, Buffer: core("buffer").Buffer, global: scope, setTimeout: setTimeoutT, setInterval: setIntervalT, setImmediate: setImmediateT, clearTimeout: untrack, clearInterval: untrack, clearImmediate: untrack, queueMicrotask: (fn) => native.queueMicrotask(() => guard(fn)) });
+  // Chromium reads "file:/home/x" (one slash, as esbuild's import.meta.url shim writes it) and "file:////home/x"
+  // ("file:///" + an absolute path, as packages write for Windows) as host "home", path "/x"; the URL standard, Firefox
+  // and Node read the path /home/x (Node's "//home/x" is the same file). Each is given to the engine as "file:///home/x",
+  // as an input and as a base.
+  if (!scope.URL.__holospaceFile) {
+    const Native = scope.URL;
+    const fix = (input) => (typeof input === "string" && /^file:(\/(?!\/)|\/{4,})/i.test(input) ? `file:///${input.slice(5).replace(/^\/+/, "")}` : input);
+    class URL extends Native {
+      constructor(input, base) { super(fix(input), fix(base)); }
+      static canParse(input, base) { return Native.canParse(fix(input), fix(base)); }
+      static parse(input, base) { try { return new URL(input, base); } catch { return null; } }
+    }
+    Object.defineProperty(URL, "name", { value: "URL" });
+    Object.defineProperty(URL, "__holospaceFile", { value: true });
+    scope.URL = URL;
+  }
+  Object.assign(scope, { process, console: console_, Buffer: core("buffer").Buffer, global: scope, setTimeout: setTimeoutT, setInterval: setIntervalT, setImmediate: setImmediateT, clearTimeout: untrack, clearInterval: untrack, clearImmediate: untrack, queueMicrotask: (fn) => { const f = bindContext(fn); native.queueMicrotask(() => guard(f)); } });
+  bindPromises();
   // fetch() to this container's own loopback goes over its network, as http does; any other URL is the engine's fetch.
   // Work the engine does for the program, asynchronously, keeps the process alive until it settles, as it does in Node
   // (a compile on its thread pool, a request on its loop): a program that awaits only that still runs to its end.
@@ -261,7 +363,20 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
   scope.fetch = async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    if (url.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || !transport) return held(engineFetch(request));
+    if (url.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || !transport) {
+      // Held until the body has arrived, not only the headers: in Node the connection keeps the process alive while the
+      // body comes, and a program awaiting res.json() (Nuxt's CLI checking its version) still has work to do. The body
+      // is read to its end on a copy, chunk by chunk and dropped, so the program's own Response is the engine's.
+      const release = keepAlive();
+      try {
+        const response = await engineFetch(request);
+        if (!response.body) { release(); return response; }
+        const reader = response.clone().body.getReader();
+        const drain = () => reader.read().then(({ done }) => (done ? release() : drain()), release);
+        drain();
+        return response;
+      } catch (error) { release(); throw error; }
+    }
     // The process is kept alive until the connection is done, as Node keeps it for a socket.
     const release = keepAlive();
     const done = (f) => (...args) => { release(); return f(...args); };
@@ -269,18 +384,35 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
   };
   // A promise rejected with no handler, as Node treats it: the program's unhandledRejection listeners, or the end (1).
   // A page's worker hears it as an event; a Node worker (node-worker.mjs) on its own process, which it hands to unhandled().
-  const unhandled = (reason, promise) => { if (process.listenerCount("unhandledRejection") > 0) { process.emit("unhandledRejection", reason, promise); return; } fatal(reason); };
+  // process.exit() inside an async function rejects its promise with the exit itself: in Node the process has already
+  // ended there, so no unhandledRejection listener is told of it (Nuxt's printed "[unhandledRejection] process.exit(1)").
+  const unhandled = (reason, promise) => {
+    if (reason instanceof Exit) { fatal(reason); return; }
+    if (process.listenerCount("unhandledRejection") > 0) { process.emit("unhandledRejection", reason, promise); return; }
+    fatal(reason);
+  };
   scope.addEventListener?.("unhandledrejection", (event) => { event.preventDefault?.(); unhandled(event.reason, event.promise); });
   scope.addEventListener?.("error", (event) => { event.preventDefault?.(); fatal(event.error ?? event.message); });
 
   // ES modules: an import resolves by the same table, a CommonJS module imported is run by the same loader.
-  const esm = esmLoader({ resolver, core, keepAlive, requireFile: (path) => load(path, { filename: path, children: [] }), readFile: (path) => vfs.fs.readFile(path, "utf8") });
+  const esm = esmLoader({ resolver, core, keepAlive, requireFile: (path) => Module._load(path, { filename: path, children: [] }), readFile: (path) => vfs.fs.readFile(path, "utf8") });
   // `new Function(..., "return import(x)")` (a package keeping a native import() from a CommonJS build): Node resolves
   // that import() from the module that made the function. Here the body is pointed at the loader, from that module,
   // read from the stack (every module carries its path as its sourceURL); a body with no import() is left as it is.
   if (!scope.Function.__holospaceImports) {
     const NativeFunction = scope.Function;
-    const caller = () => { for (const line of String(new Error().stack).split("\n").slice(2)) { const m = /(?:^|[\s(@])(\/[^\s():@]+\.[cm]?[jt]sx?)(?::\d+)+\)?\s*$/.exec(line); if (m) return m[1]; } return null; };
+    // A frame names its module by path (a CommonJS module's sourceURL), or, for an ES module run from a blob: URL, by
+    // that URL, which the loader maps back to its path. A path may hold "@" (a scoped package: node_modules/@preact/...).
+    const caller = () => {
+      for (const line of String(new Error().stack).split("\n").slice(2)) {
+        const m = /(?:^|[\s(@])(\/[^\s():]+\.[cm]?[jt]sx?)(?::\d+)+\)?\s*$/.exec(line);
+        if (m) return m[1];
+        const b = /(blob:[^\s()]+?)(?::\d+)+\)?\s*$/.exec(line);
+        const path = b && globalThis.__holospacePathOf?.(b[1]);
+        if (path) return path;
+      }
+      return null;
+    };
     const rewrite = (args) => {
       const body = args.length ? String(args[args.length - 1]) : "";
       if (!/\bimport\s*\(/.test(body)) return args;
@@ -324,11 +456,12 @@ export function runNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, wri
       mainModule = new Module(found.path);
       mainModule.require.main = mainModule;
       cache[found.path] = mainModule;
-      compile(mainModule, vfs.fs.readFile(found.path, "utf8"));
-      mainModule.loaded = true;
+      mainModule.load(found.path);
     }
     settle();
   }));
 
-  return { exit, kill: () => { if (!finished) { write(2, ""); end(143); } }, process, input, endInput, unhandled, uncaught: (error) => fatal(error) };
+  return { exit, kill: () => { if (!finished) { write(2, ""); end(143); } }, process, input, endInput, unhandled, uncaught: (error) => fatal(error),
+    // The parent's side of the channel: a message it sent, and its end of the channel closing.
+    message: receive, disconnected: () => { if (process.connected) { process.connected = false; native.queueMicrotask(() => { process.emit("disconnect"); holdChannel(); }); } } };
 }

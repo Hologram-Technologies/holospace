@@ -279,5 +279,14 @@ export function streamModule(EventEmitter) {
   Stream.Readable = Readable; Stream.Writable = Writable; Stream.Duplex = Duplex; Stream.Transform = Transform; Stream.PassThrough = PassThrough;
   Stream.Stream = Stream; Stream.pipeline = pipeline; Stream.finished = finished; Stream.promises = promises;
   Stream.isReadable = (s) => s instanceof Readable && !s.destroyed; Stream.isErrored = () => false;
+  // stream.addAbortSignal(signal, stream): an abort destroys the stream with an AbortError, as Node's does (Nuxt's CLI
+  // imports it). A signal already aborted destroys it at once.
+  Stream.addAbortSignal = (signal, stream) => {
+    if (!signal || typeof signal.aborted !== "boolean") throw Object.assign(new TypeError('The "signal" argument must be an instance of AbortSignal'), { code: "ERR_INVALID_ARG_TYPE" });
+    if (!stream || typeof stream.destroy !== "function") throw Object.assign(new TypeError('The "stream" argument must be an instance of a stream'), { code: "ERR_INVALID_ARG_TYPE" });
+    const abort = () => stream.destroy(Object.assign(new Error("The operation was aborted"), { name: "AbortError", code: "ABORT_ERR", cause: signal.reason }));
+    if (signal.aborted) abort(); else { signal.addEventListener("abort", abort, { once: true }); stream.once?.("close", () => signal.removeEventListener("abort", abort)); }
+    return stream;
+  };
   return Stream;
 }

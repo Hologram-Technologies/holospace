@@ -75,6 +75,17 @@ console.log(pkg.kind, version, data.n, typeof require("dual"));
     "main.js": `import("./mod.mjs").then((m) => console.log("from cjs", m.value, m.default));`,
     "mod.mjs": `export const value = 7; export default "d";`,
   },
+  // A package that keeps a native import() from its builds with new Function (@preact/preset-vite does, for
+  // zimmerframe): the import() resolves from the module that made the function, also when its path holds "@", a
+  // scoped package. It once did not, and Vite's Preact starter failed to load its plugin.
+  "a scoped package's import() made with new Function, from its ES module and its CommonJS build": {
+    "main.mjs": `import esm from "@scope/maker"; import { createRequire } from "node:module";\nconst cjs = createRequire(import.meta.url)("@scope/maker");\nconsole.log(await esm(), await cjs());`,
+    "node_modules/@scope/maker/package.json": `{ "name": "@scope/maker", "exports": { ".": { "import": "./esm.mjs", "require": "./cjs.cjs" } } }`,
+    "node_modules/@scope/maker/esm.mjs": `const importEsm = new Function("specifier", "return import(specifier)");\nexport default async () => (await importEsm("walker")).walk;`,
+    "node_modules/@scope/maker/cjs.cjs": `const importEsm = new Function("specifier", "return import(specifier)");\nmodule.exports = async () => (await importEsm("walker")).walk + " from cjs";`,
+    "node_modules/walker/package.json": `{ "name": "walker", "type": "module", "exports": "./index.js" }`,
+    "node_modules/walker/index.js": `export const walk = "walked";`,
+  },
   "an error thrown by a module ends the process with 1": {
     "main.mjs": `console.log("before"); await null; throw new Error("in a module");`,
   },

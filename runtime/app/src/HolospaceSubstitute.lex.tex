@@ -12,6 +12,10 @@ definition{name: substitutePackageRollup, parameters: [], result: Nat, body: 1}
 
 definition{name: substitutePackageOther, parameters: [], result: Nat, body: 2}
 
+definition{name: substitutePackageNext, parameters: [], result: Nat, body: 3}
+
+definition{name: substitutePackageNextswc, parameters: [], result: Nat, body: 4}
+
 definition{name: substituteSpecRange, parameters: [], result: Nat, body: 0}
 
 definition{name: substituteSpecOther, parameters: [], result: Nat, body: 1}
@@ -19,6 +23,10 @@ definition{name: substituteSpecOther, parameters: [], result: Nat, body: 1}
 definition{name: substituteAnswerKeep, parameters: [], result: Nat, body: 0}
 
 definition{name: substituteAnswerWasm, parameters: [], result: Nat, body: 1}
+
+definition{name: substituteAnswerCompanion, parameters: [], result: Nat, body: 2}
+
+definition{name: substituteAnswerSkip, parameters: [], result: Nat, body: 3}
 
 structure{
   name: SubstituteRequest,
@@ -44,7 +52,7 @@ definition{
   name: substituteParsePackage,
   parameters: [value : Bytes],
   result: (Option Nat),
-  body: (if (prim equal value 0x65736275696c64 : Bool) then (ctor Option.some [Nat] (substitutePackageEsbuild)) else (if (prim equal value 0x726f6c6c7570 : Bool) then (ctor Option.some [Nat] (substitutePackageRollup)) else (if (prim equal value 0x6f74686572 : Bool) then (ctor Option.some [Nat] (substitutePackageOther)) else (ctor Option.none [Nat]))))
+  body: (if (prim equal value 0x65736275696c64 : Bool) then (ctor Option.some [Nat] (substitutePackageEsbuild)) else (if (prim equal value 0x726f6c6c7570 : Bool) then (ctor Option.some [Nat] (substitutePackageRollup)) else (if (prim equal value 0x6f74686572 : Bool) then (ctor Option.some [Nat] (substitutePackageOther)) else (if (prim equal value 0x6e657874 : Bool) then (ctor Option.some [Nat] (substitutePackageNext)) else (if (prim equal value 0x6e657874737763 : Bool) then (ctor Option.some [Nat] (substitutePackageNextswc)) else (ctor Option.none [Nat]))))))
 }
 
 definition{
@@ -118,17 +126,31 @@ definition{
 }
 
 definition{
+  name: substituteRule4,
+  parameters: [request : SubstituteRequest],
+  result: Bool,
+  body: ((project request package) =? (substitutePackageNext))
+}
+
+definition{
+  name: substituteRule5,
+  parameters: [request : SubstituteRequest],
+  result: Bool,
+  body: ((project request package) =? (substitutePackageNextswc))
+}
+
+definition{
   name: substituteJudge,
   parameters: [request : SubstituteRequest],
   result: Nat,
-  body: (if (substituteRule1 request) then (substituteAnswerKeep) else (if (substituteRule2 request) then (substituteAnswerWasm) else (if (substituteRule3 request) then (substituteAnswerWasm) else (substituteAnswerKeep))))
+  body: (if (substituteRule1 request) then (substituteAnswerKeep) else (if (substituteRule2 request) then (substituteAnswerWasm) else (if (substituteRule3 request) then (substituteAnswerWasm) else (if (substituteRule4 request) then (substituteAnswerCompanion) else (if (substituteRule5 request) then (substituteAnswerSkip) else (substituteAnswerKeep))))))
 }
 
 definition{
   name: substituteEncodeAnswer,
   parameters: [code : Nat],
   result: Bytes,
-  body: (if (code =? (substituteAnswerKeep)) then 0x6b656570 else (if (code =? (substituteAnswerWasm)) then 0x7761736d else 0x696e76616c6964))
+  body: (if (code =? (substituteAnswerKeep)) then 0x6b656570 else (if (code =? (substituteAnswerWasm)) then 0x7761736d else (if (code =? (substituteAnswerCompanion)) then 0x636f6d70616e696f6e else (if (code =? (substituteAnswerSkip)) then 0x736b6970 else 0x696e76616c6964))))
 }
 
 definition{

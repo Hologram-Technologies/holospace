@@ -29,10 +29,11 @@ async function ours(files, argv, env = {}) {
   // A child process (child_process) is `node` in a worker of its own, as @holospace/api starts it.
   const child = async (spec, sink) => {
     if (spec.command !== "node") { sink.error(Object.assign(new Error(`spawn ${spec.command} ENOENT`), { code: "ENOENT" })); return null; }
-    const p = await spawnNode({ vfs, argv: spec.args, env: spec.env, cwd: spec.cwd, root: "/w", table, network, worker: spec.worker ?? null, onData: (fd, data) => sink.output(fd, data), onSpawn: child });
+    const p = await spawnNode({ vfs, argv: spec.args, env: spec.env, cwd: spec.cwd, root: "/w", table, network, worker: spec.worker ?? null, onData: (fd, data) => sink.output(fd, data), onSpawn: child,
+      ipc: Boolean(spec.ipc), onMessage: (m) => sink.message?.(m), onDisconnect: () => sink.disconnected?.() });
     p.exit.then((code) => sink.exit(code));
     const writer = p.input.getWriter();
-    return { input: (data) => writer.write(data).catch(() => {}), end: () => writer.close().catch(() => {}), kill: () => p.kill() };
+    return { input: (data) => writer.write(data).catch(() => {}), end: () => writer.close().catch(() => {}), kill: () => p.kill(), send: (m) => p.send(m), disconnect: () => p.disconnect() };
   };
   const process = await spawnNode({ vfs, argv, env, cwd: "/w", root: "/w", table, network, onSpawn: child, onOutput: (fd, chunk) => { if (fd === 1) out += chunk; else err += chunk; } });
   const [all, code] = await Promise.all([text(process.output), process.exit]);
@@ -338,6 +339,136 @@ const arg = process.argv[2];
 if (arg === "fail") { console.error("failing"); process.exit(3); }
 require("fs").writeFileSync("child-" + arg + ".txt", "written by " + arg);
 console.log("child says", arg);
+`,
+  },
+  // The legacy url.parse, as servers read a request's url with it: relative URLs, parseQueryString, auth, ports.
+  "url: the legacy parse, format and resolve": {
+    "main.js": "const url = require(\"url\");\nconst keys = [\"protocol\", \"slashes\", \"auth\", \"host\", \"port\", \"hostname\", \"hash\", \"search\", \"query\", \"pathname\", \"path\", \"href\"];\nconst show = (u) => JSON.stringify(keys.map((k) => [k, u[k] && typeof u[k] === \"object\" ? Object.entries(u[k]) : u[k]]));\nfor (const t of [\"/\", \"/?a=1&b=2&a=3\", \"/x/y?q=a+b#h\", \"http://User:pw@Example.COM:8080/p/a?x=1#f\", \"https://example.com\", \"//cdn.test/a.js\", \"mailto:a@b.c\", \"file:///home/p/x.js\", \"/_next/static/chunks/main.js?ts=1\"]) {\n  console.log(show(url.parse(t)));\n  console.log(show(url.parse(t, true)));\n}\nconsole.log(show(url.parse(\"//cdn.test/a.js\", false, true)));\nconsole.log(url.format(url.parse(\"http://a.test/b?c=1#d\")), url.format({ protocol: \"http\", host: \"x.test\", pathname: \"/p\", query: { a: \"1\" } }));\nconsole.log(url.resolve(\"/one/two/three\", \"four\"), url.resolve(\"http://example.com/\", \"/one\"), url.resolve(\"http://example.com/one\", \"/two\"), url.resolve(\"one/two\", \"three\"));\n",
+  },
+  // AsyncLocalStorage as React's server renderer leans on it: a store set by run() is the store of everything
+  // scheduled inside it (timers, setImmediate, nextTick, queueMicrotask, then), and of nothing scheduled outside it.
+  "async_hooks: a store follows what run() schedules": {
+    "main.js": `
+const { AsyncLocalStorage, AsyncResource } = require("async_hooks");
+const als = new AsyncLocalStorage(), other = new AsyncLocalStorage();
+const seen = [];
+const note = (where) => seen.push(where + "=" + als.getStore() + "/" + other.getStore());
+setTimeout(() => note("outside-timer"), 5);
+const r = als.run("A", () => {
+  setTimeout(() => note("timer"), 1);
+  setImmediate(() => note("immediate"));
+  process.nextTick(() => note("tick"));
+  queueMicrotask(() => note("microtask"));
+  Promise.resolve().then(() => note("then"));
+  other.run("B", () => setImmediate(() => note("nested")));
+  const resource = new AsyncResource("x");
+  setTimeout(() => als.run("C", () => resource.runInAsyncScope(() => note("resource"))), 2);
+  return "sync";
+});
+note("after");
+console.log(r, als.getStore());
+setTimeout(() => { console.log(seen.sort().join(" ")); }, 30);
+`,
+  },
+  // What Next.js's dev server met: Node's CommonJS hooks (a wrapped require.extensions handler, a new extension, an
+  // alias in Module._resolveFilename, a module made from a string with _compile), the deprecated constants module,
+  // and fs.writev (tar falls back to process.binding without it).
+  "module: require.extensions, Module._resolveFilename and _compile are the loader's own hooks": {
+    "main.js": `
+const Module = require("module");
+const path = require("path");
+const old = require.extensions[".js"];
+require.extensions[".js"] = function (mod, filename) { if (filename.endsWith("b.js")) console.log("hooked", path.basename(filename)); return old(mod, filename); };
+require.extensions[".txt"] = function (mod, filename) { mod.exports = require("fs").readFileSync(filename, "utf8").trim().toUpperCase(); };
+const resolve = Module._resolveFilename;
+Module._resolveFilename = function (request, parent, ...rest) { return resolve.call(this, request === "alias" ? "./b" : request, parent, ...rest); };
+console.log(require("./b.js"), require("alias"), require("./note.txt"));
+const m = new Module(path.join(__dirname, "virtual.js"), module);
+m.filename = m.id; m.paths = Module._nodeModulePaths(__dirname);
+m._compile("module.exports = require('./b') + 1", m.filename);
+console.log("compiled", m.exports, Array.isArray(m.paths), Module._extensions === require.extensions);
+console.log("resolve", path.basename(require.resolve("alias")), require.resolve("fs"));
+const c = require("constants");
+console.log("constants", c.ENOENT, c.EEXIST, c.SIGTERM, c.SIGKILL, c.F_OK, c.R_OK);
+const fs = require("fs");
+const fd = fs.openSync("v.txt", "w");
+console.log("writev", fs.writevSync(fd, [Buffer.from("ab"), Buffer.from("cd")]), fs.writevSync(fd, [Buffer.from("X")], 1));
+fs.closeSync(fd);
+const parts = [Buffer.alloc(1), Buffer.alloc(2)], rd = fs.openSync("v.txt", "r");
+console.log("readv", fs.readvSync(rd, parts), parts.map(String), fs.readFileSync("v.txt", "utf8"));
+fs.closeSync(rd);
+(async () => {
+  const names = [];
+  for await (const e of await fs.promises.opendir(".")) names.push(e.name + (e.isFile() ? ":f" : ":d"));
+  const d = fs.opendirSync(".");
+  console.log("opendir", names.sort().join(","), typeof d.readSync().name, d.path);
+  d.closeSync();
+})();
+const vm = require("vm");
+const ctx = {};
+vm.runInNewContext("globalThis.M = globalThis.M || {}; globalThis.M.a = 1; this.t = typeof JSON; this.g = this === globalThis;", ctx);
+console.log("vm", JSON.stringify(ctx.M), ctx.t, ctx.g, typeof globalThis.M);
+setTimeout(() => import("file:///" + path.join(__dirname, "b.js")).then((m) => console.log("file:/// and an absolute path", m.default)), 50);
+`,
+    "b.js": "module.exports = 41;\n",
+    "note.txt": "quiet\n",
+  },
+  // What Nuxt's CLI met, each once a fault here: stream.addAbortSignal (not there); process.exit() in an async function
+  // told to an unhandledRejection listener (Node has ended by then); a server unref'd before listen() ended the process
+  // while its bind was being answered (get-port-please does this); fs.watch not keeping the process alive.
+  "what Nuxt's CLI needs: addAbortSignal, exit in an async function, an unref'd listen, a watcher that holds": {
+    "main.js": `
+const { addAbortSignal, Readable } = require("stream");
+const fs = require("fs");
+const net = require("net");
+const { executionAsyncResource } = require("async_hooks");
+console.log("resource", typeof executionAsyncResource(), executionAsyncResource() === executionAsyncResource());
+const ac = new AbortController();
+const r = addAbortSignal(ac.signal, new Readable({ read() {} }));
+r.on("error", (e) => console.log("stream error", e.name, e.code));
+r.on("close", () => console.log("stream closed", r.destroyed));
+ac.abort();
+process.on("unhandledRejection", (reason) => console.log("told of", String(reason)));
+process.on("exit", (code) => console.log("exit", code));
+const w = fs.watch(".", () => {});
+const s = net.createServer();
+s.unref();
+s.listen(0, () => {
+  console.log("listening", typeof s.address().port);
+  s.close(() => {
+    console.log("closed");
+    setTimeout(() => { w.close(); (async () => { await null; process.exit(3); })(); }, 20);
+  });
+});
+`,
+  },
+  // fork()'s channel, as Nuxt's CLI uses it for its dev server: messages both ways, JSON's serialisation (undefined
+  // dropped, a Date as its string), a child kept alive while it listens and released when its parent disconnects.
+  "child_process: fork's IPC channel, both ways, then disconnect": {
+    "main.js": `
+const { fork } = require("child_process");
+const fs = require("fs");
+const kid = fork("kid.js", ["a"]);
+// The send's callback and the 'disconnect' event come in either order in Node (Linux and Windows differ), so both
+// are kept and said, sorted, at the child's exit.
+const late = [];
+console.log("connected", kid.connected);
+kid.on("message", (m) => {
+  console.log("parent got", JSON.stringify(m));
+  if (m.step === 2) { kid.send({ step: 3, last: true }, (error) => late.push("sent " + error)); kid.disconnect(); console.log("after disconnect", kid.connected); }
+});
+kid.on("disconnect", () => late.push("parent: disconnect"));
+kid.on("exit", (code) => console.log("kid exit", code, late.sort().join(", "), fs.readFileSync("kid.log", "utf8")));
+kid.send({ step: 1, when: new Date(0), gone: undefined, list: [1, "two"] });
+`,
+    // The child writes what it saw to a file the parent prints at its exit: two processes writing to one stdout
+    // interleave as they run, in Node as here.
+    "kid.js": `
+const fs = require("fs");
+const log = (line) => fs.appendFileSync("kid.log", line + "; ");
+log("kid " + process.argv[2] + " " + typeof process.send + " " + process.connected);
+process.on("message", (m) => { log("got " + JSON.stringify(m)); if (m.step === 1) process.send({ step: 2, echo: m.list }); });
+process.on("disconnect", () => log("disconnect " + process.connected));
 `,
   },
   "http: a server and its clients, the bytes on the wire, keep-alive, HTTP/1.0, fetch": { "main.js": `

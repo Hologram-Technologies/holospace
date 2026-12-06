@@ -204,10 +204,33 @@ test("an alias (npm:<name>@<range>) is that package under another name; a packag
   assert.equal(read(bare, "node_modules/esbuild/index.js"), "module.exports = 'native';");
 });
 
-test("HK-40: the kernel replaces only esbuild and rollup, only by their WebAssembly builds, only when asked for by a range", async () => {
+test("next has its compiler's WebAssembly build beside it, at its own version; its native compiler packages are never fetched", async () => {
+  const reg = await registry({
+    next: { versions: { "15.5.7": { optionalDependencies: { "@next/swc-linux-x64-gnu": "15.5.7", "@next/swc-win32-x64-msvc": "15.5.7" } } } },
+    "@next/swc-wasm-nodejs": { versions: { "15.5.7": {}, "16.0.0": {} } },
+    "@next/swc-linux-x64-gnu": { versions: { "15.5.7": { os: ["linux"], cpu: ["x64"] } } },
+    "@next/swc-win32-x64-msvc": { versions: { "15.5.7": { os: ["win32"], cpu: ["x64"] } } },
+  });
+  const vfs = project({ dependencies: { next: "^15.0.0" } });
+  const report = await install({ fs: vfs.fs, cwd: "/p", semver, ...reg });
+  const lock = JSON.parse(read(vfs, "package-lock.json"));
+  assert.equal(lock.packages["node_modules/@next/swc-wasm-nodejs"]?.version, "15.5.7", "the companion is next's own version, not the newest");
+  assert.equal(vfs.fs.readlink("/p/node_modules/next/wasm/@next/swc-wasm-nodejs"), "../../../@next/swc-wasm-nodejs", "linked where next loads it");
+  assert.equal(lock.packages["node_modules/@next/swc-linux-x64-gnu"]?.optional, true, "the native compiler is locked, as npm locks another platform's");
+  assert.ok(!read(vfs, "node_modules/next/package.json").includes("swc-wasm"), "next itself is as published");
+  assert.ok(!vfs.fs.exists("/p/node_modules/@next/swc-linux-x64-gnu"), "and left out of the tree");
+  assert.ok(report.skipped.some((s) => s.name === "@next/swc-linux-x64-gnu" && /HK-40/.test(s.reason)));
+  assert.ok(!reg.asked.some((url) => /swc-linux-x64-gnu-15\.5\.7\.tgz$/.test(url)), "the native one is never fetched");
+  // Named by the project itself (an alias), next is installed as named, with nothing added.
+  const named = project({ dependencies: { next: "npm:next@15.5.7" } });
+  await install({ fs: named.fs, cwd: "/p", semver, ...reg });
+  assert.ok(!JSON.parse(read(named, "package-lock.json")).packages["node_modules/@next/swc-wasm-nodejs"]);
+});
+
+test("HK-40: the kernel replaces only esbuild and rollup, gives only next a companion, leaves out only Next's native compiler, each only when asked for by a range", async () => {
   const answers = {};
-  for (const pkg of ["esbuild", "rollup", "other"]) for (const spec of ["range", "other"]) answers[`${pkg} ${spec}`] = String(await kernels.substitute.decide(`${pkg} ${spec}`)).trim();
-  assert.deepEqual(answers, { "esbuild range": "wasm", "esbuild other": "keep", "rollup range": "wasm", "rollup other": "keep", "other range": "keep", "other other": "keep" });
+  for (const pkg of ["esbuild", "rollup", "other", "next", "nextswc"]) for (const spec of ["range", "other"]) answers[`${pkg} ${spec}`] = String(await kernels.substitute.decide(`${pkg} ${spec}`)).trim();
+  assert.deepEqual(answers, { "esbuild range": "wasm", "esbuild other": "keep", "rollup range": "wasm", "rollup other": "keep", "other range": "keep", "other other": "keep", "next range": "companion", "next other": "keep", "nextswc range": "skip", "nextswc other": "keep" });
   assert.notEqual(String(await kernels.substitute.decide("left-pad range")).trim(), "wasm", "a name the word does not know is never replaced");
 });
 

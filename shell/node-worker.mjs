@@ -8,13 +8,17 @@
 // { childExit }, { childError }).
 import { createVfs } from "./vfs.mjs";
 import { runNode } from "./node/runtime.mjs";
+import { rootFrame } from "./node/async-context.mjs";
 import { applyState, stateOf } from "./node/tree-state.mjs";
 import { memoizeWasm } from "./node/wasm-memo.mjs";
 import { blake3Hex } from "./hash.mjs";
 
 const port = await (async () => {
   if (typeof self === "object" && typeof self.postMessage === "function" && typeof WorkerGlobalScope !== "undefined") {
-    return { on: (take) => { self.onmessage = (event) => take(event.data); }, post: (message, transfer = []) => self.postMessage(message, transfer) };
+    // The worker's messages are the runtime's own. A package that finds itself in a worker (prismjs: WorkerGlobalScope is
+    // there, so it listens for messages to highlight, and JSON.parses them) must not be handed them: in Node it is never
+    // in a worker. This listener is added first, before any program runs, and stops each message here.
+    return { on: (take) => { self.addEventListener("message", (event) => { event.stopImmediatePropagation(); take(event.data); }); }, post: (message, transfer = []) => self.postMessage(message, transfer) };
   }
   const { parentPort } = await import(/* @vite-ignore */ "node:worker_threads");
   // In a Node worker, a rejection no one handles and an exception no one catches are the host process's to hear:
@@ -69,6 +73,8 @@ function network(message) {
 }
 
 port.on((message) => {
+  // What the page sends starts from the root async context (async-context.mjs), as an event does in Node.
+  rootFrame();
   if (network(message)) return;
   if (message.stdin !== undefined) { running?.input(message.stdin); return; }
   if (message.stdinEnd) { running?.endInput(); return; }
@@ -76,6 +82,11 @@ port.on((message) => {
   if (message.child) { children.get(message.child.id)?.output(message.child.fd, message.child.data ?? message.child.text); return; }
   if (message.childExit) { const c = children.get(message.childExit.id); children.delete(message.childExit.id); c?.exit(message.childExit.code); return; }
   if (message.childError) { const c = children.get(message.childError.id); children.delete(message.childError.id); c?.error(Object.assign(new Error(message.childError.message), { code: message.childError.code ?? "ENOENT" })); return; }
+  // A forked child's IPC channel: a message from the child, its end closing; and, in the child, one from the parent.
+  if (message.childMessage) { children.get(message.childMessage.id)?.message?.(message.childMessage.message); return; }
+  if (message.childDisconnected) { children.get(message.childDisconnected.id)?.disconnected?.(); return; }
+  if (message.ipc !== undefined) { running?.message(message.ipc); return; }
+  if (message.ipcDisconnect) { running?.disconnected(); return; }
   const run = message.run;
   if (!run) return;
   vfs = createVfs();
@@ -109,10 +120,12 @@ port.on((message) => {
     flush();
     // A worker's end of its channel goes with it (worker_threads).
     port.post({ spawn: { id, ...spec } }, spec.worker?.port ? [spec.worker.port] : []);
-    return { input: (data) => port.post({ childInput: { id, data } }), end: () => port.post({ childEnd: { id } }), kill: () => port.post({ childKill: { id } }) };
+    return { input: (data) => port.post({ childInput: { id, data } }), end: () => port.post({ childEnd: { id } }), kill: () => port.post({ childKill: { id } }),
+      send: (message) => port.post({ childSend: { id, message } }), disconnect: () => port.post({ childDisconnect: { id } }) };
   };
+  const ipc = run.ipc ? { send: (message) => port.post({ ipcOut: message }), disconnect: () => port.post({ ipcDisconnect: true }) } : null;
   const { channel: _channel, ...given } = run;
-  const process = runNode({ ...given, vfs, spawnChild, transport, write: (fd, data) => (typeof data === "string" ? port.post({ output: fd, text: data }) : port.post({ output: fd, data }, [data.buffer])) });
+  const process = runNode({ ...given, vfs, spawnChild, transport, ipc, write: (fd, data) => (typeof data === "string" ? port.post({ output: fd, text: data }) : port.post({ output: fd, data }, [data.buffer])) });
   running = process;
   process.exit.then((code) => { flush(); port.post({ exit: code }); });
 });

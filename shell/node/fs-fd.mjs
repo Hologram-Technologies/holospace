@@ -27,7 +27,7 @@ const flagsOf = (flags) => {
  * stdout, stderr and stdin), `Buffer` its Buffer, `statOf` makes a Stats. Gives the sync, callback and promise forms
  * and the streams and watchers, to be merged into the fs module.
  */
-export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, stream }) {
+export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, stream, keepAlive = () => () => {} }) {
   const open = new Map(); // fd -> { path, flags, position }
   let next = 3;
   const badf = (fd, syscall) => Object.assign(new Error(`EBADF: bad file descriptor, ${syscall}`), { code: "EBADF", errno: -9, syscall });
@@ -87,7 +87,15 @@ export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, st
   const futimesSync = (fd, a, m) => vfs.fs.utimes(fileOf(fd, "futime").path, a, m);
   const fchmodSync = (fd, mode) => vfs.fs.chmod(fileOf(fd, "fchmod").path, typeof mode === "string" ? parseInt(mode, 8) : mode);
   const noop = (fd) => { if (!(fd >= 0 && fd <= 2)) fileOf(fd, "fsync"); };
-  const sync = { openSync, closeSync, readSync, writeSync, fstatSync, ftruncateSync, futimesSync, fchmodSync, fsyncSync: noop, fdatasyncSync: noop, fchownSync: noop };
+  // Vectored: the buffers in order, as one write or as reads that fill each in turn.
+  const concat = (buffers) => { const out = new Uint8Array(buffers.reduce((n, b) => n + b.byteLength, 0)); let at = 0; for (const b of buffers) { out.set(bytesOf(b), at); at += b.byteLength; } return out; };
+  const writevSync = (fd, buffers, position = null) => { const all = concat(buffers); return writeSync(fd, all, 0, all.length, typeof position === "number" ? position : null); };
+  const readvSync = (fd, buffers, position = null) => {
+    let total = 0;
+    for (const b of buffers) { const n = readSync(fd, b, 0, b.byteLength, typeof position === "number" ? position + total : null); total += n; if (n < b.byteLength) break; }
+    return total;
+  };
+  const sync = { openSync, closeSync, readSync, writeSync, writevSync, readvSync, fstatSync, ftruncateSync, futimesSync, fchmodSync, fsyncSync: noop, fdatasyncSync: noop, fchownSync: noop };
 
   // A read of stdin (fd 0) waits for what the process is given; at its end, 0 bytes. Its callback is never called
   // during the read itself, even when bytes are already waiting: Node never does, and Go's WebAssembly runtime (esbuild's)
@@ -127,6 +135,8 @@ export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, st
     },
     write(fd, data, ...rest) { const cb = typeof rest[rest.length - 1] === "function" ? rest.pop() : () => {}; try { const n = writeSync(fd, data, ...rest); later(() => cb(null, n, data)); } catch (e) { later(() => cb(e)); } },
   };
+  callbacks.writev = (fd, buffers, position, cb) => { if (typeof position === "function") [cb, position] = [position, null]; try { const n = writevSync(fd, buffers, position); later(() => cb(null, n, buffers)); } catch (e) { later(() => cb(e)); } };
+  callbacks.readv = (fd, buffers, position, cb) => { if (typeof position === "function") [cb, position] = [position, null]; try { const n = readvSync(fd, buffers, position); later(() => cb(null, n, buffers)); } catch (e) { later(() => cb(e)); } };
   for (const name of ["fstat", "ftruncate", "futimes", "fchmod", "fsync", "fdatasync", "fchown"]) callbacks[name] = (...args) => { const cb = typeof args[args.length - 1] === "function" ? args.pop() : () => {}; try { const r = sync[`${name}Sync`](...args); later(() => cb(null, r)); } catch (e) { later(() => cb(e)); } };
 
   // fs.promises.open: a FileHandle.
@@ -134,6 +144,8 @@ export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, st
     constructor(fd) { super(); this.fd = fd; }
     async read(buffer, offset, length, position) { if (buffer === undefined || (buffer !== null && typeof buffer === "object" && !ArrayBuffer.isView(buffer))) { const o = buffer ?? {}; buffer = o.buffer ?? Buffer.alloc(16384); ({ offset, length, position } = o); } return { bytesRead: readSync(this.fd, buffer, offset, length, position), buffer }; }
     async write(data, ...rest) { return { bytesWritten: writeSync(this.fd, data, ...rest), buffer: data }; }
+    async writev(buffers, position) { return { bytesWritten: writevSync(this.fd, buffers, position), buffers }; }
+    async readv(buffers, position) { return { bytesRead: readvSync(this.fd, buffers, position), buffers }; }
     async readFile(options) { const bytes = Buffer.from(vfs.fs.readFile(fileOf(this.fd, "read").path)); const e = typeof options === "string" ? options : options?.encoding; return e ? bytes.toString(e) : bytes; }
     async writeFile(data, options) { const f = fileOf(this.fd, "write"); vfs.fs.writeFile(f.path, bytesOf(data, typeof options === "string" ? options : options?.encoding)); }
     async appendFile(data, options) { vfs.fs.appendFile(fileOf(this.fd, "write").path, bytesOf(data, typeof options === "string" ? options : options?.encoding)); }
@@ -182,8 +194,11 @@ export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, st
   }
 
   // fs.watch: an FSWatcher (change and rename events, close); watchFile: (current, previous) Stats on each change.
+  // Each keeps the process alive while it is open, as in Node, unless it is `persistent: false` or unref'd: a dev
+  // server that unrefs its own servers (Nuxt's) stays up by its watcher.
   class FSWatcher extends EventEmitter {
     #handle;
+    #held = null;
     constructor(path, options, listener) {
       super();
       if (typeof options === "function") [listener, options] = [options, {}];
@@ -192,9 +207,11 @@ export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, st
       const full = at(path);
       const name = (n) => (options?.encoding === "buffer" ? Buffer.from(n) : n);
       this.#handle = vfs.fs.watch(full, { recursive: Boolean(options?.recursive) }, (event, filename) => this.emit("change", event, filename === null || filename === undefined ? filename : name(filename)));
+      if (options?.persistent !== false) this.#held = keepAlive();
     }
-    close() { if (!this.#handle) return; this.#handle.close(); this.#handle = null; queueMicrotask(() => this.emit("close")); }
-    ref() { return this; } unref() { return this; }
+    close() { if (!this.#handle) return; this.#handle.close(); this.#handle = null; this.#held?.(); this.#held = null; queueMicrotask(() => this.emit("close")); }
+    ref() { if (this.#handle && !this.#held) this.#held = keepAlive(); return this; }
+    unref() { this.#held?.(); this.#held = null; return this; }
   }
   const polled = new Map(); // path -> { handle, listeners, last }
   const missing = () => statOf({ dev: 0, ino: 0, mode: 0, nlink: 0, uid: 0, gid: 0, rdev: 0, size: 0, blksize: 0, blocks: 0, atimeMs: 0, mtimeMs: 0, ctimeMs: 0, birthtimeMs: 0, isFile: () => false, isDirectory: () => false, isSymbolicLink: () => false, isBlockDevice: () => false, isCharacterDevice: () => false, isFIFO: () => false, isSocket: () => false });
@@ -205,14 +222,17 @@ export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, st
     let entry = polled.get(full);
     if (!entry) {
       const parent = full.slice(0, full.lastIndexOf("/")) || "/";
-      entry = { listeners: new Set(), last: statNow(full), handle: null };
+      entry = { listeners: new Set(), last: statNow(full), handle: null, held: null };
       const check = () => { const now = statNow(full); if (now.mtimeMs !== entry.last.mtimeMs || now.size !== entry.last.size || now.ino !== entry.last.ino) { const before = entry.last; entry.last = now; for (const l of entry.listeners) l(now, before); } };
       try { entry.handle = vfs.fs.watch(vfs.fs.exists(full) ? full : parent, { recursive: false }, check); } catch { entry.handle = { close() {} }; }
       polled.set(full, entry);
     }
     entry.listeners.add(listener);
+    // Polling a file keeps the process alive, as in Node, unless `persistent: false` or unref'd.
+    if (options?.persistent !== false) entry.held ??= keepAlive();
     const watcher = new EventEmitter();
-    watcher.ref = () => watcher; watcher.unref = () => watcher;
+    watcher.ref = () => { if (polled.get(full) === entry) entry.held ??= keepAlive(); return watcher; };
+    watcher.unref = () => { entry.held?.(); entry.held = null; return watcher; };
     return watcher;
   }
   function unwatchFile(path, listener) {
@@ -220,7 +240,7 @@ export function descriptors({ vfs, at, process, Buffer, statOf, EventEmitter, st
     const entry = polled.get(full);
     if (!entry) return;
     if (listener) entry.listeners.delete(listener); else entry.listeners.clear();
-    if (entry.listeners.size === 0) { entry.handle.close(); polled.delete(full); }
+    if (entry.listeners.size === 0) { entry.handle.close(); entry.held?.(); entry.held = null; polled.delete(full); }
   }
   const watch = (path, options, listener) => new FSWatcher(path, options, listener);
 

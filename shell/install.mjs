@@ -133,6 +133,17 @@ function rangeOf(_name, spec) {
  * by their own build, and only when asked for by a plain range. Without the word, every package is installed as itself.
  */
 export const SUBSTITUTES = Object.freeze({ esbuild: "esbuild-wasm", rollup: "@rollup/wasm-node" });
+/**
+ * Packages whose own native part no tab can run but which load its WebAssembly build when it is installed beside them,
+ * at their own version: Next.js and its compiler. Whether it is added is the same word (HK-40, "companion"), as is
+ * leaving out that native part (Next.js's @next/swc-<platform> packages, "skip").
+ */
+export const COMPANIONS = Object.freeze({ next: "@next/swc-wasm-nodejs" });
+/** Where, in its package's folder, a companion is loaded from: Next.js imports <next>/wasm/@next/swc-wasm-nodejs/wasm.js. */
+const COMPANION_HOMES = Object.freeze({ next: "wasm" });
+const NATIVE_SWC = /^@next\/swc-(darwin|linux|win32|android|freebsd)-/;
+/** A package's name as HK-40's package field states it. */
+const packageClass = (name, substitutes, companions) => (Object.hasOwn(substitutes, name) ? name : Object.hasOwn(companions, name) ? "next" : NATIVE_SWC.test(name) ? "nextswc" : "other");
 /** Where a tarball is, as HK-22's source field states it, against the registry it was resolved from. */
 export function sourceOf(url, registry) {
   let at, base;
@@ -219,7 +230,7 @@ const platformMatches = (list, value) => {
  * The tree package.json names: { location: { name, version, resolved, integrity, dependencies, bin, ... } }, as a
  * lockfile's `packages`, the root at "". Peers and optional dependencies as npm installs them.
  */
-export async function resolveTree(manifest, { semver, decide, registry = REGISTRY, fetch: f = globalThis.fetch.bind(globalThis), platform = { os: "linux", cpu: "x64" }, dev = true, concurrency = 16, substitutes = SUBSTITUTES, substitute = null } = {}) {
+export async function resolveTree(manifest, { semver, decide, registry = REGISTRY, fetch: f = globalThis.fetch.bind(globalThis), platform = { os: "linux", cpu: "x64" }, dev = true, concurrency = 16, substitutes = SUBSTITUTES, companions = COMPANIONS, substitute = null } = {}) {
   if (typeof decide !== "function") refuse("install.decide", "resolving needs the runtime kernel's install word (HK-22)");
   const ask = async (line) => String(await decide(line)).trim();
   const reg = registryOf(registry, f);
@@ -228,17 +239,17 @@ export async function resolveTree(manifest, { semver, decide, registry = REGISTR
   const skipped = [];
   // HK-40 has six questions; each is asked of the kernel once per resolve.
   const asked = new Map();
-  const wasm = (want) => {
-    if (typeof substitute !== "function") return false;
-    const line = `${Object.hasOwn(substitutes, want.name) ? want.name : "other"} ${specKind(want.spec) === "range" && !aliasOf(want.spec) ? "range" : "other"}`;
+  const judge = (want) => {
+    if (typeof substitute !== "function") return "keep";
+    const line = `${packageClass(want.name, substitutes, companions)} ${specKind(want.spec) === "range" && !aliasOf(want.spec) ? "range" : "other"}`;
     if (!asked.has(line)) asked.set(line, Promise.resolve(substitute(line)).then((answer) => {
       const a = String(answer).trim();
-      if (a !== "keep" && a !== "wasm") refuse("install.substitute", `the runtime kernel answered ${a} to ${line}`, { answer: a });
-      return a === "wasm";
+      if (!["keep", "wasm", "companion", "skip"].includes(a)) refuse("install.substitute", `the runtime kernel answered ${a} to ${line}`, { answer: a });
+      return a;
     }));
     return asked.get(line);
   };
-  const wants = async (pkg, { top }) => {
+  const wants = async (pkg, { top, companion = null }) => {
     const out = [];
     const optional = pkg.optionalDependencies ?? {};
     for (const [name, spec] of Object.entries(pkg.dependencies ?? {})) if (!(name in optional)) out.push({ name, spec, optional: false });
@@ -246,8 +257,16 @@ export async function resolveTree(manifest, { semver, decide, registry = REGISTR
     for (const [name, spec] of Object.entries(optional)) out.push({ name, spec, optional: true });
     const meta = pkg.peerDependenciesMeta ?? {};
     for (const [name, spec] of Object.entries(pkg.peerDependencies ?? {})) if (!meta[name]?.optional && !out.some((d) => d.name === name)) out.push({ name, spec, optional: false, peer: true });
-    // A package no tab can run, asked for by a range, is its WebAssembly build of that range under its name: HK-40's word.
-    for (const want of out) if (await wasm(want)) want.spec = `npm:${substitutes[want.name]}@${want.spec}`;
+    // HK-40's word for each: a package no tab can run, asked for by a range, is its WebAssembly build of that range under
+    // its name ("wasm"); a package that loads its native part's WebAssembly build has that build installed beside it at
+    // its own version ("companion", added to its wants below). A native part no tab can run ("skip") is resolved and
+    // locked as npm locks another platform's optional package, and left out when the tree is written (install, below).
+    for (const want of out) {
+      const answer = await judge(want);
+      if (answer === "wasm") want.spec = `npm:${substitutes[want.name]}@${want.spec}`;
+      else if (answer === "companion") want.companion = companions[want.name];
+    }
+    if (companion && !out.some((d) => d.name === companion)) out.push({ name: companion, spec: pkg.version, optional: false });
     return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   };
   // The kernel's word through semver.mjs. Where it cannot answer (two prereleases of one version), the version found is
@@ -359,7 +378,7 @@ export async function resolveTree(manifest, { semver, decide, registry = REGISTR
         if (want.optional) entry.optional = true;
         if (want.peer) entry.peer = true;
         tree.set(at, entry);
-        nextLevel.push({ location: at, wants: await wants(chosen, { top: false }) });
+        nextLevel.push({ location: at, wants: await wants(chosen, { top: false, companion: want.companion ?? null }) });
       }
     }
     level = nextLevel;
@@ -423,7 +442,7 @@ const binsOf = (entry) => (typeof entry.bin === "string" ? { [entry.name.replace
  * written. `semver` is a resolver over the kernel's word (semver.mjs's semverResolver), `decide` the runtime kernel's
  * install word (HK-22) and `tree` its tree word (HK-21), `store` the shell's store for the cache (optional). Gives { packages, fetched, fromStore, fromLockfile, skipped, scripts, ms }.
  */
-export async function install({ fs, cwd = "/", semver, decide, tree, store = null, registry = REGISTRY, fetch: f = globalThis.fetch.bind(globalThis), platform, dev = true, concurrency = 16, substitutes = SUBSTITUTES, substitute = null }) {
+export async function install({ fs, cwd = "/", semver, decide, tree, store = null, registry = REGISTRY, fetch: f = globalThis.fetch.bind(globalThis), platform, dev = true, concurrency = 16, substitutes = SUBSTITUTES, companions = COMPANIONS, substitute = null }) {
   const started = Date.now();
   const at = (path) => (cwd === "/" ? `/${path}` : `${cwd}/${path}`);
   const manifest = JSON.parse(fs.readFile(at("package.json"), "utf8"));
@@ -434,7 +453,7 @@ export async function install({ fs, cwd = "/", semver, decide, tree, store = nul
   if (fromLockfile) packages = Object.fromEntries(Object.entries(lock.packages).map(([location, entry]) => [location, { name: entry.name ?? location.slice(location.lastIndexOf("node_modules/") + 13), ...entry }]));
   else {
     if (!semver) refuse("install.semver", "resolving needs the kernel's semver word; give `semver` (semver.mjs's semverResolver)");
-    ({ packages, skipped } = await resolveTree(manifest, { semver, decide, registry, fetch: f, platform, dev, concurrency, substitutes, substitute }));
+    ({ packages, skipped } = await resolveTree(manifest, { semver, decide, registry, fetch: f, platform, dev, concurrency, substitutes, companions, substitute }));
   }
   if (typeof decide !== "function") refuse("install.decide", "an install needs the runtime kernel's install word (HK-22)");
   if (typeof tree !== "function") refuse("install.decide", "an install needs the runtime kernel's tree word (HK-21)");
@@ -446,9 +465,18 @@ export async function install({ fs, cwd = "/", semver, decide, tree, store = nul
   const why = ([spec, source, integrity, platform]) => (spec === "other" ? "install.spec" : integrity !== "pending" ? "install.integrity" : source !== "registry" ? "install.source" : platform !== "here" ? "install.platform" : "install.refused");
   const refused = (entry, { line, answer }, detail) => refuse(why(line.split(" ")), `${entry.name}@${entry.version}: the runtime kernel answered ${answer} to "install ${line}"${detail ? ` (${detail})` : ""}`, { answer, line });
   // Before anything is fetched: which packages are, which are left out, and whether the install is refused.
+  // A native part no tab can run, which HK-40 leaves out: locked, never fetched.
+  const leftOut = new Map();
+  const isLeftOut = (entry) => {
+    if (typeof substitute !== "function" || packageClass(entry.name, substitutes, companions) !== "nextswc") return false;
+    const line = `nextswc ${entry.resolved ? "range" : "other"}`;
+    if (!leftOut.has(line)) leftOut.set(line, Promise.resolve(substitute(line)).then((answer) => String(answer).trim() === "skip"));
+    return leftOut.get(line);
+  };
   const entries = [];
   for (const [location, entry] of Object.entries(packages)) {
     if (location === "" || entry.link || (entry.dev && !dev)) continue;
+    if (await isLeftOut(entry)) { skipped.push({ name: entry.name, version: entry.version, reason: "a native binary no tab can run: the runtime kernel answered skip to \"substitute nextswc range\" (HK-40)" }); continue; }
     const before = await ask(entry, "pending");
     if (before.answer === "fetch") entries.push([location, entry]);
     else if (before.answer === "skip") skipped.push({ name: entry.name, version: entry.version, reason: `the runtime kernel answered skip to "install ${before.line}"` });
@@ -493,6 +521,22 @@ export async function install({ fs, cwd = "/", semver, decide, tree, store = nul
       fs.symlink(`../${location.slice(location.lastIndexOf("node_modules/") + 13)}/${String(target).replace(/^\.\//, "")}`, link);
       try { fs.chmod(at(`${location}/${String(target).replace(/^\.\//, "")}`), 0o755); } catch { /* a bin the package does not hold */ }
     }
+  }
+  // Each companion (HK-40), linked where its package loads it, as a command is linked in .bin: the one Node would find
+  // from that package.
+  const placed = new Set(entries.map(([location]) => location));
+  for (const [location, entry] of entries) {
+    const companion = companions[entry.name], home = COMPANION_HOMES[entry.name];
+    if (!companion || !home) continue;
+    let target = null;
+    for (let scope = location; ; scope = parentOf(scope)) { if (placed.has(childOf(scope, companion))) { target = childOf(scope, companion); break; } if (scope === "") break; }
+    if (target === null) continue;
+    const link = `${location}/${home}/${companion}`;
+    const from = link.split("/").slice(0, -1), to = target.split("/");
+    let common = 0;
+    while (common < from.length && common < to.length && from[common] === to[common]) common += 1;
+    fs.mkdir(at(from.join("/")), { recursive: true });
+    if (!fs.exists(at(link))) fs.symlink([...from.slice(common).map(() => ".."), ...to.slice(common)].join("/"), at(link));
   }
   if (!fromLockfile) fs.writeFile(at("package-lock.json"), `${JSON.stringify(lockfileOf(manifest, packages), null, 2)}\n`);
   return {

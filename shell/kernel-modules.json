@@ -196,7 +196,7 @@
   {
    "name": "runtime",
    "holo": "kernels/holospace-runtime-kernel.holo",
-   "blake3": "blake3:10c4ee3a87c1450d69ff10d6814988d320d794315067f476607325cace909223",
+   "blake3": "blake3:7cf99fe3d34f8d995f996bbe3d31ee3242e6560db749ffe70f4e9ea2d33ccb19",
    "spec": "lexlean/semantic-module/2",
    "modules": [
     {
@@ -326,8 +326,8 @@
     },
     {
      "name": "HolospaceRuntime",
-     "kappa": "blake3:74745088d10540ba4e21561a8aad8513c0404a50d9d6cfe2305408dc34ed1e3b",
-     "linked": "blake3:919db1c27a3f30eb71861b3dbebebe1253907cf6100947a967ff007b233c325a"
+     "kappa": "blake3:fe91e6224ff455ab46776f2ae8d09bf59397b932a1d52c24b27e3697a793d0c4",
+     "linked": "blake3:cf60d324e50ac9745678a245d45e141d4605cbd442afa79451c28cd6bfb053cc"
     },
     {
      "name": "HolospaceSemver",
@@ -341,13 +341,13 @@
     },
     {
      "name": "HolospaceSubstitute",
-     "kappa": "blake3:a9d8cfd16d679edf440bd1b8ed3cf1909f0e1d77092bc5789f9968f58e5cc7d8",
-     "linked": "blake3:995bf03c3a6e3d0f6b16d4b5f37a271702c6ad2767da44efa74cc12e38f38458"
+     "kappa": "blake3:40073a8ff38a148fd1a2864ae1e349400c78d3d6ecb69207dab4bebe43a2a724",
+     "linked": "blake3:6c6057cc06f726e539c73d3e9454a0cd5dfd8786f27839c6543fd5a927cff460"
     },
     {
      "name": "HolospaceSubstituteProofs",
-     "kappa": "blake3:38c4ea31dbcab4aa27c294533d4a23ba84b4e56f866ab23882be2234911319be",
-     "linked": "blake3:b3fdd1fee2e0d097383d9aab8f2f90f4b2d7db85e1035784996ceb7e0ea7656d"
+     "kappa": "blake3:a18a750e2fbed0000c148eeea8c5fad02b5c9703132eb39bf0bb7a993eb4683e",
+     "linked": "blake3:a1756c1ccc2f2b4f0e54acacb876c617108686f96c07253b603708b18a9cca77"
     },
     {
      "name": "HolospaceTree",

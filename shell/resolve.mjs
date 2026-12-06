@@ -221,7 +221,9 @@ export function moduleResolver({ vfs, root = "/", decide, table: given = null, p
         if (asked.answer !== "builtin") throw refused(specifier, asked);
         return { kind: "builtin", name: `node:${bareName}` };
       }
-      if (specifier.startsWith("file:")) return asPath(specifier, decodeURIComponent(new URL(specifier).pathname), mode, importer);
+      // A file URL's path as a POSIX file system reads it: repeated slashes are one ("file:///" + an absolute path,
+      // as packages write for Windows, is file:////home/...; Node opens /home/... from it).
+      if (specifier.startsWith("file:")) return asPath(specifier, decodeURIComponent(new URL(specifier).pathname).replace(/\/{2,}/g, "/"), mode, importer);
       if (specifier.startsWith("#")) return asImports(specifier, importer, mode);
       if (specifier.startsWith("/") || specifier.startsWith("./") || specifier.startsWith("../") || specifier === "." || specifier === "..") return asPath(specifier, normalize(specifier, dirOf(importer)), mode, importer);
       return asPackage(specifier, importer, mode);

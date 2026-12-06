@@ -39,7 +39,7 @@ async function startWorker(entry, { stackSizeMb } = {}) {
  * module). `guard(path)` is asked before a change the process made is taken into the live tree: a refusal's name
  * keeps it out, and the process is told so on stderr. `nativeAddon` names the refusal a require of a .node file gives.
  */
-export async function spawnNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, entry = ENTRY(), onOutput = null, onData = null, onSpawn = null, version, network = null, worker = null, channel = null, guard = null, nativeAddon = null }) {
+export async function spawnNode({ vfs, argv, env = {}, cwd = "/", root = "/", table, entry = ENTRY(), onOutput = null, onData = null, onSpawn = null, version, network = null, worker = null, ipc = false, onMessage = null, onDisconnect = null, channel = null, guard = null, nativeAddon = null }) {
   const port = await startWorker(entry, { stackSizeMb: worker?.stackSizeMb });
   live += 1;
   let ended = false;
@@ -86,6 +86,9 @@ export async function spawnNode({ vfs, argv, env = {}, cwd = "/", root = "/", ta
   });
   port.onmessage = (message) => {
     if (ended) return;
+    // A forked process's channel to its parent: what it sends, and its end closing.
+    if (message.ipcOut !== undefined) { onMessage?.(message.ipcOut); return; }
+    if (message.ipcDisconnect) { onDisconnect?.(); return; }
     if (message.output !== undefined) {
       // As written: to onData (bytes stay bytes, for a parent reading a binary protocol); as text to onOutput and the
       // terminal, each stream decoded on its own so a character split across writes stays whole.
@@ -104,7 +107,7 @@ export async function spawnNode({ vfs, argv, env = {}, cwd = "/", root = "/", ta
       // What the parent writes, ends or kills before the child has started is held, in order, and given to it once it
       // has: a parent writes to a child's stdin as soon as spawn() returns.
       const held = [];
-      const early = { input: (data) => held.push(["input", data]), end: () => held.push(["end"]), kill: () => held.push(["kill"]) };
+      const early = { input: (data) => held.push(["input", data]), end: () => held.push(["end"]), kill: () => held.push(["kill"]), send: (m) => held.push(["send", m]), disconnect: () => held.push(["disconnect"]) };
       children.set(id, early);
       const started = (child) => {
         if (children.get(id) !== early) { if (held.some(([what]) => what === "kill")) child.kill(); return; }
@@ -116,6 +119,9 @@ export async function spawnNode({ vfs, argv, env = {}, cwd = "/", root = "/", ta
         // What the child wrote reaches this process before its exit does, as in Node: changes still waiting go first.
         exit: (code) => { children.delete(id); if (ended) return; clearTimeout(sending); send(); port.post({ childExit: { id, code } }); },
         error: (error) => { children.delete(id); if (!ended) port.post({ childError: { id, message: String(error?.message ?? error), code: error?.code } }); },
+        // A forked child's channel: what it sends this process, and its end closing.
+        message: (m) => { if (!ended) port.post({ childMessage: { id, message: m } }); },
+        disconnected: () => { if (!ended) port.post({ childDisconnected: { id } }); },
       })).then((child) => { if (child) started(child); else if (children.get(id) === early) children.delete(id); }, (error) => { if (children.get(id) === early) children.delete(id); return Promise.reject(error); }).catch((error) => { if (!ended) port.post({ childError: { id, message: String(error?.message ?? error), code: error?.code } }); });
     }
     else if (message.netData) peers.get(message.netData.conn)?.data(message.netData.bytes);
@@ -147,11 +153,13 @@ export async function spawnNode({ vfs, argv, env = {}, cwd = "/", root = "/", ta
     else if (message.childInput) children.get(message.childInput.id)?.input(message.childInput.data ?? message.childInput.text);
     else if (message.childEnd) children.get(message.childEnd.id)?.end();
     else if (message.childKill) children.get(message.childKill.id)?.kill();
+    else if (message.childSend) children.get(message.childSend.id)?.send?.(message.childSend.message);
+    else if (message.childDisconnect) children.get(message.childDisconnect.id)?.disconnect?.();
     else if (message.exit !== undefined) finish(message.exit);
     else if (message.ready) {
       // In a tab, the tree's files go as Blobs: shared with every other worker, read only when a process opens them.
       const transfer = [...(worker?.port ? [worker.port] : []), ...(channel?.port ? [channel.port] : [])];
-      port.post({ run: { snapshot: inBrowser() ? sharedSnapshot(vfs) : vfs.snapshot(), argv, env, cwd, root, table, ...(version ? { version } : {}), ...(worker ? { worker } : {}), ...(channel ? { channel } : {}), ...(nativeAddon ? { nativeAddon } : {}), wasm: [...COMPILED] } }, transfer);
+      port.post({ run: { snapshot: inBrowser() ? sharedSnapshot(vfs) : vfs.snapshot(), argv, env, cwd, root, table, ...(version ? { version } : {}), ...(worker ? { worker } : {}), ...(ipc ? { ipc: true } : {}), ...(channel ? { channel } : {}), ...(nativeAddon ? { nativeAddon } : {}), wasm: [...COMPILED] } }, transfer);
       started = true;
       for (const message of waiting.splice(0)) port.post(message);
       watcher = vfs.fs.watch("/", { recursive: true }, (_event, name) => {
@@ -171,5 +179,8 @@ export async function spawnNode({ vfs, argv, env = {}, cwd = "/", root = "/", ta
     exit,
     kill: () => finish(143),
     resize() {},
+    // A forked process's channel, from its parent: a message, and the parent's end closing.
+    send: (message) => toStdin({ ipc: message }),
+    disconnect: () => toStdin({ ipcDisconnect: true }),
   };
 }
