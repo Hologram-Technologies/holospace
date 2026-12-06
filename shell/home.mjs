@@ -11,6 +11,7 @@
 // so it goes to the home with the rest.
 import { loadTheme, play } from "./plymouth.mjs";
 import { startDesktop } from "./desktop.mjs";
+import { startGetApp } from "./get-app.mjs";
 import { startWallpaper } from "./wallpaper.mjs";
 import { startLogin } from "./login.mjs";
 import { holospace } from "./account.mjs";
@@ -389,6 +390,7 @@ function boot() {
       ];
   };
   startDesktop({ showLog: () => toggle(true), status: systemFacts });
+  for (const link of document.querySelectorAll(".get-app-link")) startGetApp(link);
   // The menus' own items open in windows of their own once the desktop is the person's (panels.mjs).
   const panels = startPanels({ windows, facts: systemFacts, prepare: { wallpaper: () => wallpaper.prepare() } });
   // About: five pages, each a screen, turned by its arrows, its dots or the arrow keys; never a scroll.

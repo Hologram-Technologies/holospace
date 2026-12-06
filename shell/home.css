@@ -92,6 +92,11 @@ body.up #greeter::before { opacity: 1; }
 #bat-pct { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ink-2); }
 .bat #bat-fill { stroke: none; transform-origin: 3px 8px; }
 .sys-btn { gap: 10px; padding: 0 10px; }
+/* Get the app: the one call to action in the tray, a quiet pill beside the system's icons. */
+.get-app { gap: 6px; margin-right: 6px; padding: 0 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.10); text-decoration: none; font-weight: 550; }
+.get-app:hover, .get-app:focus-visible { background: rgba(255, 255, 255, 0.18); }
+.get-app[hidden] { display: none; }
+@media (max-width: 640px) { .get-app span { display: none; } .get-app { padding: 0 7px; } }
 .sys-btn > span { display: inline-flex; align-items: center; gap: 5px; }
 .sep-title { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 #proof[data-state="idle"], #proof[data-state="busy"] { color: var(--ink-3); }
@@ -612,6 +617,20 @@ body:not(.in-session) .foot-links { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #signin-video { visibility: hidden; } }
 
+/* Download, at the bar's right before Hologram on X: the site's links' own type, its arrow beside it. */
+.login > .download { position: fixed; top: 24px; right: 60px; display: inline-flex; align-items: center; gap: 7px; color: rgba(240, 240, 250, 0.9); text-decoration: none; font: 700 13px/19px var(--din); letter-spacing: 0.09em; text-transform: uppercase; transition: color 0.2s; }
+.login > .download svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.login > .download:hover, .login > .download:focus-visible { color: #fff; }
+.login > .download[hidden] { display: none; }
+@media (min-width: 768px) { .login > .download { right: 84px; } }
+@media (max-width: 480px) { .login > .download span { display: none; } }
+/* What to do with the download, said beside it. */
+.get-app-note { position: fixed; top: 64px; right: 20px; z-index: 50; display: flex; align-items: flex-start; gap: 10px; max-width: min(380px, calc(100vw - 40px)); padding: 14px 14px 14px 18px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; background: rgba(12, 12, 16, 0.92); backdrop-filter: blur(12px); color: rgba(240, 240, 250, 0.92); font: 400 13px/1.5 var(--sans); box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5); animation: get-app-in 0.25s ease-out; }
+.get-app-note p { margin: 0; }
+.get-app-note button { flex: none; width: 22px; height: 22px; border-radius: 6px; color: rgba(240, 240, 250, 0.6); font-size: 16px; line-height: 1; }
+.get-app-note button:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+@keyframes get-app-in { from { transform: translateY(-6px); } to { transform: none; } }
+@media (min-width: 768px) { .get-app-note { right: 36px; } }
 /* Hologram on X, at the bar's right end, on the bar's centre line. */
 .login > .social { position: fixed; top: 19.5px; right: 20px; display: grid; place-items: center; width: 28px; height: 28px; color: var(--fg); opacity: 0.85; transition: opacity 0.2s; }
 .login > .social svg { width: 18px; height: 18px; fill: currentColor; }
