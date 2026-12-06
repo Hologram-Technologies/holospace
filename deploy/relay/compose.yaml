@@ -1,0 +1,42 @@
+# Hologram's own relay and STUN server, on one machine Hologram runs (relay.gethologram.ai). Every image is open
+# source and runs as is: ntfy (Apache-2.0 / GPL-2.0) speaks the relay protocol stitch's Prism ID and relay.mjs use,
+# coturn (BSD-3-Clause) answers STUN only, and Caddy (Apache-2.0) terminates TLS. Nothing here holds a key or
+# plaintext: the relay carries sealed Prism ID messages, and STUN learns two devices' public addresses.
+#
+#   docker compose up -d        on the host whose public address relay.gethologram.ai points to
+#
+# Versions are pinned; upgrade by changing a tag here and nowhere else.
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.11.0
+    command: serve
+    restart: unless-stopped
+    volumes:
+      - ./server.yml:/etc/ntfy/server.yml:ro
+      - ntfy-cache:/var/cache/ntfy
+    expose: ["80"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 http://localhost:80/v1/health -O - | grep -q '\"healthy\":true'"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2.8.4
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [ntfy]
+
+  stun:
+    image: coturn/coturn:4.6.2
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+
+volumes:
+  ntfy-cache:
+  caddy-data:

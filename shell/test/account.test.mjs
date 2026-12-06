@@ -58,6 +58,51 @@ function der(raw) {
   return new Uint8Array([0x30, body.length, ...body]);
 }
 
+test("a new passkey opens the account only when its own authenticator data says the person was verified here", async () => {
+  const { verifiedFor } = await import("../account.mjs");
+  const rp = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gethologram.ai")));
+  const data = (hash, flags) => new Uint8Array([...hash, flags, 0, 0, 0, 0]).buffer;
+  assert.equal(await verifiedFor(data(rp, 0x45), "gethologram.ai"), true); // UP, UV, attested data
+  assert.equal(await verifiedFor(data(rp, 0x41), "gethologram.ai"), false); // present but not verified
+  assert.equal(await verifiedFor(data(rp, 0x04), "gethologram.ai"), false); // verified but not present
+  assert.equal(await verifiedFor(data(new Uint8Array(32), 0x45), "gethologram.ai"), false); // another site's
+  assert.equal(await verifiedFor(new Uint8Array(36).buffer, "gethologram.ai"), false); // too short to read
+});
+
+test("both ceremonies ask for this device's own verified authenticator, never a phone's QR code first", async () => {
+  const { assertionOptions, creationOptions, b64u: enc64 } = await import("../account.mjs");
+  const made = creationOptions("Ada", "gethologram.ai");
+  assert.deepEqual(made.hints, ["client-device"]);
+  assert.equal(made.authenticatorSelection.authenticatorAttachment, "platform");
+  assert.equal(made.authenticatorSelection.userVerification, "required");
+  const id = enc64(new Uint8Array([1, 2, 3]));
+  const asked = assertionOptions(new Uint8Array(32), id, "gethologram.ai");
+  assert.deepEqual(asked.hints, ["client-device"]);
+  assert.equal(asked.userVerification, "required");
+  assert.deepEqual([...asked.allowCredentials[0].id], [1, 2, 3]);
+});
+
+test("a kit sealed under the passkey's PRF secret opens only with that secret, unchanged, as its own id's", async () => {
+  const { kitKey, sealKit, openKit } = await import("../account.mjs");
+  const kit = { kind: "prism/recovery-kit/1", prism: "sha256:" + "ab".repeat(32), share: { threshold: 1, x: "secret share" }, records: [] };
+  const key = await kitKey(crypto.getRandomValues(new Uint8Array(32)));
+  const sealed = await sealKit(kit, key);
+  assert.equal(JSON.stringify(sealed).includes("secret share"), false, "the share is not readable at rest");
+  assert.deepEqual(await openKit(sealed, key), kit);
+  // Another passkey's secret, a flipped byte, or the sealed kit relabelled as another id's: all refused.
+  await assert.rejects(openKit(sealed, await kitKey(crypto.getRandomValues(new Uint8Array(32)))));
+  const data = Uint8Array.from(Buffer.from(sealed.data, "base64url")); data[0] ^= 1;
+  await assert.rejects(openKit({ ...sealed, data: Buffer.from(data).toString("base64url") }, key));
+  await assert.rejects(openKit({ ...sealed, prism: "sha256:" + "cd".repeat(32) }, key));
+});
+
+test("every ceremony asks the authenticator for the PRF secret, so the kit seals without a prompt of its own", async () => {
+  const { assertionOptions, creationOptions } = await import("../account.mjs");
+  for (const options of [creationOptions("Ada", "gethologram.ai"), assertionOptions(new Uint8Array(32), null, "gethologram.ai")]) {
+    assert.equal(options.extensions.prf.eval.first.length, 32);
+  }
+});
+
 test("a name travels in the passkey's user handle, cut whole, within 64 bytes", () => {
   const random = new Uint8Array(16).fill(1);
   assert.equal(nameOfHandle(userHandle("Ada Lovelace", random)), "Ada Lovelace");
@@ -84,11 +129,16 @@ test("avatars and encodings", () => {
 });
 
 test("the QR code's address opens this site's join, and a pasted address gives back its link", async () => {
-  const { joinAddress, linkOf } = await import("../account.mjs");
+  const { joinAddress, joinOf, linkOf } = await import("../account.mjs");
   const link = "prism-link:eyJhIjoiYiJ9_-x";
   const address = joinAddress(link, "https://gethologram.ai");
-  assert.equal(address, `https://gethologram.ai/?join=${encodeURIComponent(link)}`);
+  assert.equal(address, `https://gethologram.ai/#join=${encodeURIComponent(link)}`);
+  // The one-time secret is in the fragment only: what a browser sends the server (path and query) never holds it.
+  const sent = new URL(address);
+  assert.equal(sent.pathname + sent.search, "/");
+  assert.equal(joinOf(sent.hash), link);
   assert.equal(linkOf(address), link);
+  assert.equal(linkOf(`https://gethologram.ai/?join=${encodeURIComponent(link)}`), link, "an older page's code still opens");
   assert.equal(linkOf(`  ${link} `), link);
   assert.equal(linkOf("https://gethologram.ai/"), "https://gethologram.ai/");
 });

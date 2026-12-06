@@ -139,11 +139,16 @@ export function startLogin({ onChange = () => {}, openApp = () => location.assig
   $("login-join").addEventListener("click", () => show("join"));
   $("login-restore").addEventListener("click", () => show("restore"));
   $("login-back").addEventListener("click", () => show("new"));
-  // A link opened from the other device's address (?join=…) starts here, filled in.
-  const asked = new URLSearchParams(location.search).get("join");
+  // A link opened from the other device's address (#join=…) starts here, filled in. `?join=` is still read for a
+  // code an older page drew (it lives five minutes), though that one reached the server's logs.
+  const fromHash = account.joinOf(location.hash);
+  const fromQuery = new URLSearchParams(location.search).get("join");
+  const asked = fromHash ?? fromQuery;
   if (asked) {
     // The link holds a one-time secret: it leaves the address bar and the history as soon as it is read.
-    history.replaceState(null, "", location.pathname + location.hash);
+    const query = new URLSearchParams(location.search);
+    query.delete("join");
+    history.replaceState(null, "", location.pathname + (query.size ? `?${query}` : "") + (fromHash ? "" : location.hash));
   }
   let pendingJoin = asked;
   $("login-unlock").addEventListener("click", () => run(() => account.unlock()));
@@ -194,11 +199,18 @@ export function startLogin({ onChange = () => {}, openApp = () => location.assig
     menu();
   };
   $("lock-btn").addEventListener("click", () => { if (state.signedIn) lockNow(); });
-  // The clock screen gone, a locked account asks for its unlock.
-  document.addEventListener("desktop:unlocked", () => { if (account.saved() && !state.signedIn) show("unlock"); });
+  // The clock screen gone, a locked account asks for its unlock at once: the key or click that dismissed the clock is
+  // the gesture the browser needs, so the fingerprint, face or PIN prompt opens without a second press. Cancelling it
+  // leaves the Unlock button.
+  document.addEventListener("desktop:unlocked", () => {
+    if (!account.saved() || state.signedIn) return;
+    show("unlock");
+    run(() => account.unlock());
+  });
   // The recovery kit: the one file that brings the account back if every device is lost. Saved once, then forgotten here.
   $("me-kit").addEventListener("click", async () => {
-    const file = await account.recoveryKit();
+    // A sealed kit may ask for the fingerprint, face or PIN once; cancelled, the kit stays here to save later.
+    const file = await account.recoveryKit().catch(() => null);
     if (!file) return;
     const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: "recovery-kit.json" });
     link.click();
